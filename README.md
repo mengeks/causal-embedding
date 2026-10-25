@@ -20,12 +20,23 @@ development scripts.
 
 ## Data availability and provenance
 
-All score-ratio experiments use simulated data. No external data are needed.
+The score-ratio experiments use simulated data, except the semi-synthetic
+experiment, which uses real covariates with simulated treatment and outcomes.
+No download is needed.
 
 | Data | Generator | Configuration |
 |---|---|---|
 | Linear single-index DGP (Clivio et al. 2026, setting 4): p = 100, n = 500 | `causal_embedding.simulations.dgp.gen_linear` | `configs/experiments/linear_rank1.yaml` |
 | Quadratic single-index DGP: p = 30, n = 500 | `causal_embedding.simulations.dgp.gen_rank1` | `configs/experiments/nonlinear_rank1.yaml` |
+| Rank-2 multi-index DGP (sin + quadratic): p = 30, n = 500 | `causal_embedding.simulations.dgp.gen_rank2` | `configs/experiments/nonlinear_rank2.yaml` |
+| Semi-synthetic WDBC: real covariates (569 patients × 30 cytology features), simulated treatment and outcomes | `causal_embedding.simulations.semisynthetic.gen_wdbc` | `configs/experiments/wdbc_{quadratic,sigmoid}.yaml` |
+
+The WDBC covariates (Wisconsin Diagnostic Breast Cancer, [UCI ML repository id 17](https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic),
+CC BY 4.0) are public and are read from the copy bundled with scikit-learn
+(`sklearn.datasets.load_breast_cancer`). The diagnosis label is not used. Only
+the treatment and the outcomes are simulated, so this experiment tests the
+method on realistic, non-Gaussian covariates; it is not evidence about any real
+treatment effect.
 
 `experiments/clivio/` holds the R pipeline of Clivio et al. (2026) with its
 own data: IHDP (`data/ihdp.RData`, public, included), ACIC 2016 (R package
@@ -51,9 +62,9 @@ Precomputed outputs:
   | Step | Command | Wall time |
   |---|---|---|
   | Smoke test | `bash experiments/run_main.sh --fast` | 3.8 min, cold cache (mostly the linear L1-logistic warm start) |
-  | Paper results (2 datasets × 5 seeds) | `bash experiments/run_main.sh` | 5.3 min, cold cache, 10 workers (baseline fits and imports 4 min, training 1.3 min) |
-  | Research notes, 5 seeds (130 jobs) | `bash experiments/run_research_notes.sh` | ≈ 10–15 min with `JOBS=14` (estimated: 130 jobs × 34 s / 14 workers, plus baseline fits) |
-  | All experiments, seeds 1–20 (520 jobs) | see step 4 below | 23 min with 16 workers × 2 threads (baselines cached) |
+  | Paper results (3 datasets × 20 seeds) | `bash experiments/run_main.sh` | 10.8 min, cold cache, 10 workers (baseline fits and imports 7.7 min, training 3.1 min) |
+  | Rank-2 tuning record (390 jobs: stages and references) | `bash experiments/run_rank2_tuning.sh` | ≈ 20 min with 10 workers (estimated: 390 jobs × 25 s / 10, plus imports) |
+  | Research notes (520 jobs, seeds 1–20) | `bash experiments/run_research_notes.sh` | ≈ 25 min with `JOBS=16` (measured: 466 jobs in 23 min with cached baselines) |
   | Historical scripts | `bash experiments/run_exploration.sh` | 7–40 min each; `rescue` (20 iterations) ≈ 2.5 h |
 
   One job (one config, one seed) takes a median of 34 s on 2 threads (10–90 %:
@@ -65,16 +76,20 @@ Precomputed outputs:
 1. **Install.** Use `uv sync`, which installs the exact versions in `uv.lock`,
    or `python -m venv .venv && .venv/bin/pip install -e .`.
 2. **Paper results.** Run `bash experiments/run_main.sh`. This executes
-   `scripts/run_simulation.py` on both dataset configurations (5 seeds each),
+   `scripts/run_simulation.py` on the dataset configurations (seeds 1–20 each),
    then `scripts/make_paper_tables.py`.
 3. **Research notes.** Run `bash experiments/run_research_notes.sh [A03_initialization ...]`.
    Each file in `configs/experiments/ablations/` changes one setting of the main
    pipeline per arm.
-4. **Seed robustness.** Run
-   `python scripts/run_simulation.py configs/experiments/*.yaml configs/experiments/ablations/*.yaml --seeds $(seq 1 20) --name-suffix _20seeds`.
-5. **Manuscript.** `neurips-wmhs2026_submission-16Sep2026.tex` (git-ignored)
+4. **Rank-2 tuning.** Run `bash experiments/run_rank2_tuning.sh`. The stage files in
+   `configs/experiments/tuning/` use tuning seeds 101–110; the search is summarised in
+   `outputs/tables/tuning_rank2.md`.
+5. **Manuscript.** `neurips-wmhs2026-camera-ready-25Oct2026.tex` (git-ignored)
    reads its numbers from `outputs/tables/paper_numbers.tex` and its per-seed
    tables from `outputs/tables/tab_*_seeds.tex`.
+
+Other seed sets: `--seeds 21 22 ... --name-suffix _extra` writes to
+`outputs/results/<experiment>_extra/` without touching the paper outputs.
 
 Parallelism: set `JOBS` (worker processes, default 10) and `THREADS` (threads
 per worker, default 2) in the environment of the `experiments/*.sh` scripts,
@@ -92,9 +107,13 @@ arm therefore compute it once, and an interrupted run resumes where it stopped.
 | Abstract; §4 "Nonlinear rank-one model" | SR, SAVE, SIR, LASSO medians; seeds above 0.50 | `outputs/tables/paper_numbers.tex` (`\Nl*`) | `scripts/make_paper_tables.py` ← `outputs/results/nonlinear_rank1/results.csv` |
 | §4 random-initialisation failure | SR from a random warm start | `paper_numbers.tex` (`\NlRandom*`) | ← `outputs/results/A03_initialization/results.csv` |
 | §4 "Canonical linear single-index model" | SR and LASSO medians; seeds above 0.70 | `paper_numbers.tex` (`\Lin*`) | ← `outputs/results/linear_rank1/results.csv` |
-| App. B, initialisation paragraph | LASSO warm-start median | `paper_numbers.tex` (`\LinInitBetaMed`) | ← `outputs/results/linear_rank1/results.csv` |
+| App. B (controlled comparisons) | seed counts, paired gains and medians for A01, A03–A06, A08 | `paper_numbers.tex` (`\Abl*`, `\LinRandom*`, `\LinSave*`, `\LinInitBetaMed`) | ← `outputs/results/A0{1,3,4,5,6,8}_*/results.csv` |
 | App. B, treatment-objective paragraph | Bernoulli-ISM history (0.81, ε_A ≈ 150) | `outputs/results/legacy/sr_nn_bernoulli_p100.csv` | `scripts/exploration/score_ratio_bernoulli.py` |
 | App. C "Per-seed results", Tables `tab:linear_rank1_seeds`, `tab:nonlinear_rank1_seeds` | per-seed squared cosines | `outputs/tables/tab_linear_rank1_seeds.tex`, `tab_nonlinear_rank1_seeds.tex` | `scripts/make_paper_tables.py` |
+| §4 "Nonlinear multi-index model" (limitation) | rank-2 medians, captures, references | `paper_numbers.tex` (`\Mi*`) | ← `outputs/results/nonlinear_rank2{,_untuned,_oracle_init}/results.csv` |
+| Rank-2 tuning record (journal, not the manuscript) | search per stage, held-out evaluation | `outputs/tables/tuning_rank2.md` | ← `outputs/results/tune_rank2_*/results.csv` |
+| §4 "Semi-synthetic oncology covariates", Table `tab:wdbc` | direction recovery, AIPW ATT bias/RMSE, ESS | `outputs/tables/tab_wdbc_main.tex`, `wdbc_numbers.tex` (`\Wd*`) | `scripts/make_wdbc_tables.py` ← `outputs/results/wdbc_{quadratic,sigmoid}/results.csv` |
+| App. "Semi-synthetic WDBC experiment", Tables `tab:wdbc_estimators`, `tab:wdbc_sensitivity` | OR/IPW/AIPW per adjustment set; preprocessing and warm-start sensitivity | `outputs/tables/tab_wdbc_estimators.tex`, `tab_wdbc_sensitivity.tex`; all numbers in `wdbc_report.md` | ← also `outputs/results/A11_wdbc_preprocessing/`, `outputs/results/tune_wdbc_warmstart/` |
 | Research notes A01–A10 (not in the manuscript) | controlled comparisons | `outputs/tables/ablations.md`, `ablations.csv` | `scripts/make_paper_tables.py` ← `outputs/results/A*/results.csv` |
 
 `scripts/run_simulation.py` produces every `results.csv`. Each one comes with a
@@ -108,9 +127,12 @@ the git revision, the software environment, the runtime and the medians.
   start in the linear DGP is cos² = 0.913, identical to the September 2026 run.
 - **Network training** is seeded (global NumPy and TensorFlow seed = data seed,
   op determinism on). It repeats exactly on the same machine and thread count:
-  an independent cold-cache rerun of `run_main.sh` reproduced
-  `outputs/results/{linear,nonlinear}_rank1/results.csv` with maximum absolute
-  difference 0.
+  an independent cold-cache rerun of all three paper experiments reproduced
+  every score-ratio metric exactly. The one exception is the nonlinear LASSO-T
+  baseline column (`beta_lasso_cos2`, differences ≤ 6e-6). Its L1-logistic
+  uses `random_state=None`, as the original script did, and drew from NumPy's
+  global RNG. Baselines are now computed after seeding that RNG, so this
+  column is deterministic for new runs.
   Other hardware, thread counts or TensorFlow versions change the
   floating-point order and hence the early-stopping epochs.
 - **The September 2026 runs** (`outputs/results/legacy/`) did not seed
@@ -118,9 +140,9 @@ the git revision, the software environment, the runtime and the medians.
   reproducible, and five-seed medians vary between reruns by several hundredths.
   `outputs/tables/replication_check.md` compares the original CSVs, this
   package and the original scripts rerun on this machine.
-  On this machine, 5-seed medians differ from the original by up to 0.04
-  (linear β 0.787 vs 0.824; nonlinear α 0.947 vs 0.967). With seeds 1–20 they
-  are 0.803 and 0.955. The nonlinear "all seeds above 0.50" statement does not
+  The paper reports seeds 1–20 (linear β 0.803, nonlinear α 0.955). On seeds
+  1–5 alone this package gives 0.787 and 0.947, against 0.824 and 0.967 in the
+  September runs. The nonlinear "all seeds above 0.50" statement does not
   hold for every seed (seeds 4 and 15 of 20 fail; seed 4 has a poor SAVE warm
   start). See `work-journal.tex` (replication section) and `research-notes/`.
 - **Thread-count sensitivity**: on nonlinear seed 3, LassoCV sits on the

@@ -1,0 +1,12 @@
+name: A11_wdbc_preprocessing
+question: >-
+  Covariate preprocessing for the semi-synthetic WDBC experiment. The networks use a
+  N(0, I) reference density, so the pipeline is run on normal-scored and whitened
+  features (paper). Arms: z-scores then whitening (non-Gaussian marginals), and z-scores
+  only (correlated covariates, condition number ~1e5). The outcome and treatment indices
+  are defined on the same preprocessed features, so each arm is its own DGP.
+datasets: [wdbc_quadratic, wdbc_sigmoid]
+arms:
+  quantile_whiten: {}
+  zscore_whiten: {dgp: {preprocess: zscore_whiten}}
+  zscore: {dgp: {preprocess: zscore}}

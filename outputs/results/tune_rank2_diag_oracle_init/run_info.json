@@ -1,0 +1,187 @@
+{
+ "name": "tune_rank2_diag_oracle_init",
+ "spec": {
+  "name": "tune_rank2_diag_oracle_init",
+  "question": "Diagnostic (not tuning): the stage-2 configuration started from the true subspaces, to separate warm-start error from learning error.",
+  "datasets": [
+   "nonlinear_rank2"
+  ],
+  "seeds": [
+   101,
+   102,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   109,
+   110
+  ],
+  "base_overrides": {
+   "baselines": {
+    "hybrid_weight": 0.1,
+    "n_slices_y": 3
+   },
+   "treatment": {
+    "hidden": [
+     8
+    ]
+   },
+   "joint": {
+    "hidden": [
+     64,
+     64
+    ],
+    "patience": 100
+   }
+  },
+  "arms": {
+   "oracle_init": {
+    "init": {
+     "method": "oracle"
+    }
+   }
+  }
+ },
+ "written": "2026-10-25T04:01:07+00:00",
+ "n_rows": 10,
+ "git_revisions": [
+  "ca5673efbe2603b2a93f0ce5fda819a097140f40+dirty"
+ ],
+ "environment": {
+  "python": "3.9.13",
+  "platform": "Linux-4.18.0-553.53.1.el8_10.x86_64-x86_64-with-glibc2.28",
+  "hostname": "noah",
+  "tensorflow": "2.10.0",
+  "numpy": "1.24.2",
+  "scipy": "1.11.3",
+  "scikit-learn": "1.6.1",
+  "pandas": "2.0.1",
+  "devices": [
+   "CPU"
+  ]
+ },
+ "total_job_runtime_sec": 257.5,
+ "summary": {
+  "nonlinear_rank2/oracle_init": {
+   "beta_sr_cos2": {
+    "median": 0.9412017369104212,
+    "min": 0.7924880908823732,
+    "max": 0.9981810785666565
+   },
+   "alpha_sr_cos2": {
+    "median": 0.8109752820838532,
+    "min": 0.6078138333671088,
+    "max": 0.875210942883073
+   },
+   "beta_init_cos2": {
+    "median": 1.0000000000000007,
+    "min": 1.0000000000000007,
+    "max": 1.0000000000000007
+   },
+   "alpha_init_cos2": {
+    "median": 1.0,
+    "min": 1.0,
+    "max": 1.0
+   }
+  }
+ },
+ "configs": {
+  "nonlinear_rank2/oracle_init": {
+   "config_hash": "fe6c13377a00",
+   "config": {
+    "init": {
+     "method": "oracle"
+    },
+    "treatment": {
+     "objective": "bce",
+     "rank": 2,
+     "normalize": true,
+     "hidden": [
+      8
+     ],
+     "bce": {
+      "lr": 0.001,
+      "l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "batch_size": 64,
+      "clip_norm": 1.0
+     },
+     "ism": {
+      "hidden": [
+       16,
+       16
+      ],
+      "lr": 0.003,
+      "lam2": 0.0,
+      "lam_l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "clip_norm": 1.0,
+      "trace": "exact_qr",
+      "n_hutch": 4
+     }
+    },
+    "joint": {
+     "rank": 4,
+     "stiefel": true,
+     "trace": "exact_qr",
+     "n_hutch": 4,
+     "s_prime": 2,
+     "hidden": [
+      64,
+      64
+     ],
+     "lam1": 0.0,
+     "lam2": 0.01,
+     "lam_l2": 0.001,
+     "lr": 0.003,
+     "max_epochs": 600,
+     "patience": 100,
+     "val_frac": 0.2,
+     "clip_norm": 1.0
+    },
+    "h0": {
+     "construction": "per_sample"
+    },
+    "baselines": {
+     "n_slices_a": 2,
+     "n_slices_y": 3,
+     "lasso": {
+      "lasso_max_iter": 2000,
+      "logistic_max_iter": 2000,
+      "random_state": null,
+      "zero_fallback": true
+     },
+     "hybrid_weight": 0.1
+    },
+    "diagnostics": {
+     "trace_spread": false,
+     "n_hutch": [
+      4,
+      8
+     ],
+     "n_rep": 100
+    },
+    "dims": {
+     "alpha": 2,
+     "beta": 2
+    },
+    "dgp": {
+     "family": "rank2",
+     "p": 30,
+     "n": 500,
+     "q_alpha": 5,
+     "s_T": 1.5,
+     "noise": 0.5,
+     "ab_dp": 0.75,
+     "direction_seed": 0
+    }
+   }
+  }
+ }
+}

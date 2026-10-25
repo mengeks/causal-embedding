@@ -10,7 +10,7 @@ dgp:
   noise: 0.5
   ab_dp: 0.75
   direction_seed: 0
-seeds: [1, 2, 3, 4, 5]
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 overrides:
   baselines:
     lasso: {lasso_max_iter: 2000, logistic_max_iter: 2000, random_state: null, zero_fallback: true}

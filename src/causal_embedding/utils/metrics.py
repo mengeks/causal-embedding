@@ -10,6 +10,28 @@ def cosine_sq(u, v):
     return float((u @ v)**2 / ((u @ u) * (v @ v) + 1e-30))
 
 
+def subspace_cos2(est, truth):
+    """Fraction of the true subspace captured by the estimated one.
+
+    tr(P_est P_true) / k_true: the mean squared cosine of the k_true principal
+    angles, with missing estimated dimensions counted as 0. For two vectors it
+    equals ``cosine_sq``.
+    """
+    est, truth = np.asarray(est), np.asarray(truth)
+    if est.ndim == 1 and truth.ndim == 1:
+        return cosine_sq(est, truth)
+    Qe = np.linalg.qr(est.reshape(len(est), -1).astype(np.float64))[0]
+    Qt = np.linalg.qr(truth.reshape(len(truth), -1).astype(np.float64))[0]
+    return float(np.sum((Qt.T @ Qe)**2) / Qt.shape[1])
+
+
+def capture(est, u):
+    """Squared norm of the projection of unit-normalised u onto span(est)."""
+    Qe = np.linalg.qr(np.asarray(est, dtype=np.float64).reshape(len(u), -1))[0]
+    u = np.asarray(u, dtype=np.float64)
+    return float(np.sum((Qe.T @ u)**2) / (u @ u))
+
+
 def score_mse(w_hat, w_true):
     """Relative score error  sum||w_hat - w||^2 / sum||w||^2."""
     return float(np.sum((w_hat - w_true)**2) / (np.sum(w_true**2) + 1e-10))

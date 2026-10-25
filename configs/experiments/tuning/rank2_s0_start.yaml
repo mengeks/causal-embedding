@@ -1,0 +1,10 @@
+name: tune_rank2_s0_start
+question: Untuned starting configuration on the tuning seeds.
+datasets: [nonlinear_rank2]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # tuning seeds (evaluation uses 1-20)
+base_overrides:                     # starting values of the five tuned hyperparameters
+  baselines: {hybrid_weight: 0.5, n_slices_y: 3}
+  joint: {hidden: [16, 16], patience: 40, lr: 3.0e-3}
+  treatment: {hidden: [8]}
+arms:
+  start: {}

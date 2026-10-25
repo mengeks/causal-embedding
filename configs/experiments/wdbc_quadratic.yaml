@@ -1,0 +1,39 @@
+# Experiment 4: semi-synthetic oncology covariates (WDBC, UCI id 17; 569 patients x 30
+# cytology features, from sklearn.datasets.load_breast_cancer). Covariates are real and
+# fixed; treatment and outcomes are simulated (causal_embedding.simulations.semisynthetic):
+#   logit e(V) = b0 + s_T beta'V   (b0 sets the treated share; s_T = 1.5 -> weak overlap)
+#   Y(0) = m(alpha'V) + eps,  Y(1) = Y(0) + tau0 + tau1 delta'V
+# This file: m(z) = z^2 (non-monotone prognosis). wdbc_sigmoid.yaml: monotone m.
+name: wdbc_quadratic
+dgp: &wdbc
+  family: wdbc
+  preprocess: quantile_whiten        # normal scores per feature, then ZCA whitening
+  outcome: quadratic
+  alpha_features: {worst area: 1.0, worst concave points: 1.0, mean texture: 0.5}
+  beta_features: {worst smoothness: 1.0, mean compactness: 1.0}   # orthogonalised against alpha
+  tau_features: {mean smoothness: 1.0}
+  ab_dp: 0.75                        # alpha'beta
+  s_T: 1.5
+  treated_share: 0.35
+  noise: 0.5
+  tau0: 1.0
+  tau1: 0.5
+seeds: &seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+               21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+               41, 42, 43, 44, 45, 46, 47, 48, 49, 50]
+# Warm start chosen on tuning seeds 101-130 (configs/experiments/tuning/wdbc_warmstart.yaml):
+# beta_0 from L1-logistic regression (SAVE misses a monotone propensity), alpha_0 from SAVE
+# and LASSO together, so the joint bottleneck has rank 3 (beta_0, two alpha_0 columns).
+overrides: &overrides
+  init: {method: save, beta_method: lasso, alpha_methods: [save, lasso]}
+  joint: {rank: 3}
+  baselines:
+    lasso: {lasso_max_iter: 2000, logistic_max_iter: 2000, random_state: null, zero_fallback: true}
+  diagnostics: {trace_spread: false}
+  att:                               # causal_embedding.models.att
+    index_baselines: [save, lasso]   # plus oracle and sr; full_* adjust for all 30 covariates
+    full_learners: [linear, gbm]
+    folds: 5
+    spline_knots: 6
+    spline_logit_C: 1.0
+    clip: 1.0e-3                     # propensity clipped to [clip, 1 - clip]

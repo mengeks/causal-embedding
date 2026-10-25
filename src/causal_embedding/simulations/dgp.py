@@ -7,8 +7,10 @@ extracted from, so a given seed gives the same data as the original scripts:
             (``score_ratio_rescue.py``: ``construct_beta``, ``gen_simulated``)
   rank1   - quadratic single-index DGP
             (``score_ratio_nonlinear_rank1_stable.py``)
-  rank2   - sin + quadratic multi-index DGP
-            (``score_ratio_nonlinear.py``; not used by the paper pipeline yet)
+  rank2   - sin + quadratic multi-index DGP (``score_ratio_nonlinear.py``);
+            directions are p x 2 matrices
+  wdbc    - semi-synthetic: real WDBC covariates, simulated treatment and
+            outcomes (``semisynthetic.py``)
 
 Oracle score functions are used only for post-hoc evaluation, never for
 training or model selection.
@@ -135,6 +137,24 @@ def true_w_YA_rank1(V, Y, alpha, noise):
     return coeff[:, None] * alpha[None, :]
 
 
+def true_w_A_rank2(V, A, B, s_T):
+    """w_A(v,a) = (a - e(v)) s_T [cos(b1'v) b1 + 2 (b2'v) b2]."""
+    b1, b2 = B[:, 0], B[:, 1]
+    z1, z2 = V @ b1, V @ b2
+    e = expit(s_T * (np.sin(z1) + z2**2 - 1.0))
+    g = s_T * (np.cos(z1)[:, None] * b1[None, :] + 2.0 * z2[:, None] * b2[None, :])
+    return (A - e)[:, None] * g
+
+
+def true_w_YA_rank2(V, Y, Amat, noise):
+    """w_{Y|A=0}(v,y) = (y - m(v)) grad m(v) / noise^2,  m = sin(a1'v) + (a2'v)^2 / 2."""
+    a1, a2 = Amat[:, 0], Amat[:, 1]
+    z1, z2 = V @ a1, V @ a2
+    m = np.sin(z1) + 0.5 * z2**2
+    grad = np.cos(z1)[:, None] * a1[None, :] + z2[:, None] * a2[None, :]
+    return ((Y - m) / noise**2)[:, None] * grad
+
+
 # ── Dispatcher used by the pipeline ──────────────────────────────────────────
 
 def make_directions(dgp):
@@ -146,6 +166,13 @@ def make_directions(dgp):
     if family == 'rank1':
         return make_rank1_directions(dgp['p'], dgp['q_alpha'], dgp['ab_dp'],
                                      dgp['direction_seed'])
+    if family == 'rank2':   # p x 2 matrices with orthonormal columns
+        a1, a2, b1, b2 = make_rank2_directions(dgp['p'], dgp['q_alpha'], dgp['ab_dp'],
+                                               dgp['direction_seed'])
+        return np.column_stack([a1, a2]), np.column_stack([b1, b2])
+    if family == 'wdbc':
+        from causal_embedding.simulations.semisynthetic import make_wdbc_directions
+        return make_wdbc_directions(dgp)[:2]
     raise ValueError(f"unknown DGP family for the pipeline: {family!r}")
 
 
@@ -155,8 +182,11 @@ def simulate(dgp, seed):
     Returns a dict with raw covariates ``X``, treatment ``A`` (0/1), outcome
     ``Y``, true directions, and oracle score callables (evaluation only).
     """
-    alpha, beta = make_directions(dgp)
     family = dgp['family']
+    if family == 'wdbc':   # also returns Y0, Y1, tau and the sample ATT
+        from causal_embedding.simulations.semisynthetic import simulate_wdbc
+        return simulate_wdbc(dgp, seed)
+    alpha, beta = make_directions(dgp)
     if family == 'linear':
         X, A, Y, e = gen_linear(dgp['n'], alpha, beta, dgp['s_T'], dgp['s_Y'], seed)
         s_T, s_Y = dgp['s_T'], dgp['s_Y']
@@ -167,6 +197,12 @@ def simulate(dgp, seed):
         s_T, noise = dgp['s_T'], dgp['noise']
         w_A = lambda V, A_: true_w_A_rank1(V, A_, beta, s_T)
         w_YA = lambda V, A_, Y_: true_w_YA_rank1(V, Y_, alpha, noise)
+    elif family == 'rank2':
+        X, A, Y, e = gen_rank2(dgp['n'], alpha[:, 0], alpha[:, 1], beta[:, 0], beta[:, 1],
+                               dgp['s_T'], dgp['noise'], seed)
+        s_T, noise = dgp['s_T'], dgp['noise']
+        w_A = lambda V, A_: true_w_A_rank2(V, A_, beta, s_T)
+        w_YA = lambda V, A_, Y_: true_w_YA_rank2(V, Y_, alpha, noise)
     else:
         raise ValueError(f"unknown DGP family: {family!r}")
     return dict(X=X, A=A, Y=Y, e=e, alpha=alpha, beta=beta,

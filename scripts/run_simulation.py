@@ -171,11 +171,10 @@ def main():
     labels = {(j[1], j[2]): j[-1] for j in pending}
     if pending:
         ctx = mp.get_context('spawn')
-        from causal_embedding.utils.config import config_hash as _h
+        from causal_embedding.utils.config import baseline_cache_key
         prefetch = {}
         for cfg, _, seed, *_ in pending:
-            prefetch.setdefault(_h({'dgp': cfg['dgp'], 'baselines': cfg['baselines'],
-                                    'seed': seed}), (cfg, seed, cache_dir))
+            prefetch.setdefault(baseline_cache_key(cfg, seed), (cfg, seed, cache_dir))
         # Workers are reused: every job reseeds all RNGs, and results were checked to be
         # bit-identical to running each job in a fresh process.
         with ctx.Pool(args.jobs, initializer=_worker_init, initargs=(args.threads,)) as pool:

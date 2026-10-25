@@ -12,8 +12,10 @@
 # default_rng(k + 5555).
 
 pipeline:
+  # dims: {alpha: k, beta: k}   optional target dimensions (default 1); see nonlinear_rank2.yaml
   init:
-    method: save            # A03  save | lasso | random | oracle (reference only, uses the truth)
+    method: save            # A03  save | lasso | random | oracle (reference only, uses the truth);
+                            #      sir | sir_save (needs baselines.hybrid_weight) | sir_plus_save (k > 1)
 
   treatment:                # treatment score w_A -> beta_hat (leading eigenvector of H_A)
     objective: bce          # A01  bce (propensity network) | ism (score network)
@@ -73,15 +75,21 @@ pipeline:
     n_hutch: [4, 8]
     n_rep: 100
 
-# Success criteria (squared cosines over the seeds of each dataset).
+# Success criteria (squared cosines over the seeds of each dataset; for 2-d targets the
+# fraction of the subspace captured). Fixed before the evaluation seeds were run.
 evaluation:
   linear_rank1:
     median_beta: 0.80
     median_alpha: 0.80
     floor: 0.70             # per-seed floor for both directions
-    min_seeds_above_floor: 4
+    min_frac_above_floor: 0.8
   nonlinear_rank1:
     median_beta: 0.70
     median_alpha: 0.80
     floor: 0.50
-    min_seeds_above_floor: 5
+    min_frac_above_floor: 1.0
+  nonlinear_rank2:          # set 2026-10-25, before evaluating on seeds 1-20
+    median_beta: 0.70
+    median_alpha: 0.80
+    floor: 0.50
+    min_frac_above_floor: 0.8

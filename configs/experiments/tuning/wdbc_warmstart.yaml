@@ -1,0 +1,15 @@
+name: tune_wdbc_warmstart
+question: >-
+  Warm start for the semi-synthetic WDBC experiment, chosen on tuning seeds 101-130
+  (evaluation uses 1-50) by the median cos^2(alpha_hat, alpha) over both outcome surfaces.
+  save: the nonlinear-rank-1 setting (SAVE for both directions); lasso: L1 for both;
+  b_lasso_a_save: L1-logistic beta_0, SAVE alpha_0; b_lasso_a_union: L1-logistic beta_0,
+  SAVE and LASSO alpha_0 in a rank-3 joint bottleneck (dataset-file setting).
+datasets: [wdbc_quadratic, wdbc_sigmoid]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115,
+        116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130]
+arms:
+  save: {init: {method: save, beta_method: save, alpha_methods: [save]}, joint: {rank: 2}}
+  lasso: {init: {method: lasso, beta_method: lasso, alpha_methods: [lasso]}, joint: {rank: 2}}
+  b_lasso_a_save: {init: {method: save, beta_method: lasso, alpha_methods: [save]}, joint: {rank: 2}}
+  b_lasso_a_union: {}

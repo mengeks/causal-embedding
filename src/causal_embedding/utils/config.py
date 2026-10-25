@@ -38,6 +38,20 @@ def config_hash(cfg):
     return hashlib.sha256(blob).hexdigest()[:12]
 
 
+def target_dims(cfg):
+    """(k_alpha, k_beta): dimensions of the prognostic and treatment subspaces."""
+    d = cfg.get('dims', {})
+    return d.get('alpha', 1), d.get('beta', 1)
+
+
+def baseline_cache_key(cfg, seed):
+    """Cache key of the deterministic baseline directions for one dataset."""
+    key = {'dgp': cfg['dgp'], 'baselines': cfg['baselines'], 'seed': seed}
+    if target_dims(cfg) != (1, 1):
+        key['dims'] = target_dims(cfg)
+    return config_hash(key)
+
+
 def default_config():
     return load_yaml(DEFAULT_CONFIG)
 
@@ -71,7 +85,9 @@ def expand_experiment(path):
 
     A dataset file (has 'dgp') is a one-arm experiment named 'main'.
     An ablation file lists 'datasets' and 'arms' (overrides per arm) and may
-    replace the datasets' seed lists with its own 'seeds'.
+    replace the datasets' seed lists with its own 'seeds'. 'base_overrides'
+    are applied to every arm before the arm's own overrides (used by tuning
+    stages to fix values chosen in earlier stages).
     """
     spec = load_yaml(path)
     if 'dgp' in spec:
@@ -82,6 +98,7 @@ def expand_experiment(path):
     jobs = []
     for ds_name in datasets:
         base, ds = dataset_config(ds_name, exp_dir)
+        base = deep_merge(base, spec.get('base_overrides', {}))
         for arm, override in arms.items():
             jobs.append((ds_name, arm, deep_merge(base, override),
                          spec.get('seeds', ds['seeds'])))

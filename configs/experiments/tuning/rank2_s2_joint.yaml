@@ -1,0 +1,19 @@
+name: tune_rank2_s2_joint
+question: >-
+  Stage 2: joint-score network width x early-stopping patience, with the
+  stage-1 warm start (hybrid weight 0.1, 3 outcome slices).
+datasets: [nonlinear_rank2]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # tuning seeds (evaluation uses 1-20)
+base_overrides:
+  baselines: {hybrid_weight: 0.1, n_slices_y: 3}
+  treatment: {hidden: [8]}
+arms:
+  h16_pat40: {joint: {hidden: [16, 16], patience: 40}}
+  h16_pat100: {joint: {hidden: [16, 16], patience: 100}}
+  h16_pat200: {joint: {hidden: [16, 16], patience: 200}}
+  h32_pat40: {joint: {hidden: [32, 32], patience: 40}}
+  h32_pat100: {joint: {hidden: [32, 32], patience: 100}}
+  h32_pat200: {joint: {hidden: [32, 32], patience: 200}}
+  h64_pat40: {joint: {hidden: [64, 64], patience: 40}}
+  h64_pat100: {joint: {hidden: [64, 64], patience: 100}}
+  h64_pat200: {joint: {hidden: [64, 64], patience: 200}}

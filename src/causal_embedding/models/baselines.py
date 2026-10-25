@@ -23,8 +23,8 @@ def _slice_masks(response, n_slices):
     return [np.isin(np.arange(n), sl) for sl in np.array_split(order, n_slices)]
 
 
-def save_directions(X, response, n_slices=3, n_dirs=1):
-    """SAVE with Ledoit-Wolf shrinkage of the slice covariances.
+def save_kernel(X, response, n_slices=3):
+    """SAVE kernel sum_h (n_h/n)(I - Cov_h)^2 with Ledoit-Wolf slice covariances.
 
     A binary response uses one slice per class; a continuous response uses
     ``n_slices`` equal-frequency slices.
@@ -36,17 +36,53 @@ def save_directions(X, response, n_slices=3, n_dirs=1):
         Sh = LedoitWolf().fit(Xs[mask]).covariance_ if n_h > 1 else Ip
         diff = Ip - Sh
         M += n_h / n * (diff @ diff)
+    return M
+
+
+def sir_kernel(X, response, n_slices=3):
+    """SIR kernel sum_h (n_h/n) m_h m_h^T of slice means (zero for symmetric DGPs)."""
+    Xs = standardize(X); n = len(response)
+    return sum(mask.sum() / n * np.outer(Xs[mask].mean(0), Xs[mask].mean(0))
+               for mask in _slice_masks(response, n_slices))
+
+
+def top_directions(M, n_dirs):
     _, vecs = np.linalg.eigh(M)
     return vecs[:, ::-1][:, :n_dirs]
+
+
+def save_directions(X, response, n_slices=3, n_dirs=1):
+    """SAVE: detects changes in Var(X | response), including symmetric effects."""
+    return top_directions(save_kernel(X, response, n_slices), n_dirs)
 
 
 def sir_directions(X, response, n_slices=3, n_dirs=1):
-    """Sliced inverse regression (fails for symmetric DGPs: E[X|Y] = 0)."""
-    Xs = standardize(X); n = len(response)
-    M = sum(mask.sum() / n * np.outer(Xs[mask].mean(0), Xs[mask].mean(0))
-            for mask in _slice_masks(response, n_slices))
-    _, vecs = np.linalg.eigh(M)
-    return vecs[:, ::-1][:, :n_dirs]
+    """Sliced inverse regression: detects changes in E[X | response]."""
+    return top_directions(sir_kernel(X, response, n_slices), n_dirs)
+
+
+def hybrid_directions(X, response, n_slices=3, n_dirs=1, weight=0.5):
+    """SIR-SAVE hybrid (Ye and Weiss 2003): w M_SIR + (1 - w) M_SAVE.
+
+    Covers odd (mean) and even (variance) effects, e.g. sin and quadratic
+    components of a multi-index model.
+    """
+    M = weight * sir_kernel(X, response, n_slices) + (1 - weight) * save_kernel(X, response, n_slices)
+    return top_directions(M, n_dirs)
+
+
+def sir_plus_save_directions(X, response, n_slices=3, n_dirs=1):
+    """First direction from SIR, the remaining n_dirs - 1 from SAVE on its complement.
+
+    Keeps SIR's odd (mean-shift) direction and adds SAVE's even (variance)
+    directions, instead of letting one kernel dominate a weighted sum.
+    """
+    u = top_directions(sir_kernel(X, response, n_slices), 1)
+    if n_dirs == 1:
+        return u
+    P = np.eye(len(u)) - u @ u.T
+    rest = top_directions(P @ save_kernel(X, response, n_slices) @ P, n_dirs - 1)
+    return np.linalg.qr(np.hstack([u, rest]))[0]
 
 
 def _unit(v, fallback_seed):
@@ -77,17 +113,30 @@ def lasso_directions(X, A, Y, lasso_max_iter=5000, logistic_max_iter=1000,
     return a_hat, b_hat
 
 
-def baseline_directions(X, A, Y, cfg):
+def _unit_dirs(D):
+    """Unit vector (one direction) or the orthonormal matrix itself (several)."""
+    return _unit(D.ravel(), None) if D.shape[1] == 1 else D
+
+
+def baseline_directions(X, A, Y, cfg, n_alpha=1, n_beta=1):
     """All baseline estimates as {method: (alpha_hat, beta_hat)}.
 
     Treatment directions use (X, A) on all units; outcome directions use the
-    controls only.
+    controls only. Each estimate has ``n_alpha`` / ``n_beta`` directions (a
+    vector when 1, else a p x k matrix); LASSO always gives one direction. The
+    SIR-SAVE hybrid is computed when ``cfg`` has 'hybrid_weight'; SIR+SAVE
+    (``sir_plus_save``) when more than one direction is requested.
     """
     ctrl = A == 0
+    methods = [('save', save_directions, {}), ('sir', sir_directions, {})]
+    if 'hybrid_weight' in cfg:
+        methods.append(('sir_save', hybrid_directions, {'weight': cfg['hybrid_weight']}))
+    if max(n_alpha, n_beta) > 1:
+        methods.append(('sir_plus_save', sir_plus_save_directions, {}))
     out = {}
-    for name, fn in (('save', save_directions), ('sir', sir_directions)):
-        a = fn(X[ctrl], Y[ctrl], n_slices=cfg['n_slices_y']).ravel()
-        b = fn(X, A, n_slices=cfg['n_slices_a']).ravel()
-        out[name] = (_unit(a, None), _unit(b, None))
+    for name, fn, kw in methods:
+        a = fn(X[ctrl], Y[ctrl], n_slices=cfg['n_slices_y'], n_dirs=n_alpha, **kw)
+        b = fn(X, A, n_slices=cfg['n_slices_a'], n_dirs=n_beta, **kw)
+        out[name] = (_unit_dirs(a), _unit_dirs(b))
     out['lasso'] = lasso_directions(X, A, Y, **cfg['lasso'])
     return out

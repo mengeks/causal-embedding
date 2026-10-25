@@ -1,0 +1,7 @@
+name: nonlinear_rank2_oracle_init
+question: >-
+  Diagnostic (inadmissible reference): the tuned configuration started from the
+  true subspaces, on the evaluation seeds, to separate warm-start and learning error.
+datasets: [nonlinear_rank2]
+arms:
+  oracle_init: {init: {method: oracle}}

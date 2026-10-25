@@ -10,6 +10,6 @@ dgp:
   s_Y: 5.0             # outcome scale
   ab_dp: 0.75          # alpha'beta
   direction_seed: 0    # fixed true directions
-seeds: [1, 2, 3, 4, 5]
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 overrides:
   init: {method: lasso}   # A03: SAVE warm start fails on this DGP (see research-notes/A03_initialization.md)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Main paper results: linear and nonlinear rank-1 experiments (5 seeds each),
-# then the paper tables and LaTeX number macros.
+# Main paper results: linear and nonlinear rank-1 and rank-2 experiments
+# (seeds 1-20 each), then the paper tables and LaTeX number macros.
 #
 #   bash experiments/run_main.sh            # full run
 #   bash experiments/run_main.sh --fast     # 1 seed, 20 epochs (smoke test)
@@ -12,6 +12,7 @@ cd "$(dirname "$0")/.."
 PY=${PYTHON:-python}
 $PY scripts/run_simulation.py \
     configs/experiments/linear_rank1.yaml configs/experiments/nonlinear_rank1.yaml \
+    configs/experiments/nonlinear_rank2.yaml \
     --jobs "${JOBS:-10}" --threads "${THREADS:-2}" "$@"
 if [[ " $* " != *" --fast "* ]]; then
     $PY scripts/make_paper_tables.py

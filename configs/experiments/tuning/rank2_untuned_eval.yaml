@@ -1,0 +1,11 @@
+name: nonlinear_rank2_untuned
+question: >-
+  Reference: the untuned starting configuration on the evaluation seeds 1-20,
+  to measure the effect of tuning on held-out data.
+datasets: [nonlinear_rank2]
+base_overrides:                     # starting values of the five tuned hyperparameters
+  baselines: {hybrid_weight: 0.5, n_slices_y: 3}
+  joint: {hidden: [16, 16], patience: 40, lr: 3.0e-3}
+  treatment: {hidden: [8]}
+arms:
+  untuned: {}

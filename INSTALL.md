@@ -64,19 +64,41 @@ and `Y`. Change settings by editing the `cfg` dict, for example:
 - `cfg['init']['method'] = 'lasso'` uses a LASSO warm start, the better choice
   when the mechanisms are close to linear.
 - `cfg['joint']['rank'] = 3` widens the joint-score bottleneck.
+- `cfg['dims'] = {'alpha': 2, 'beta': 2}` estimates 2-d subspaces. Set the
+  ranks to match (`treatment.rank` 2, `joint.rank` 4) and use a warm start with
+  several directions, e.g. `init.method = 'sir_save'` with
+  `baselines.hybrid_weight`. See `configs/experiments/nonlinear_rank2.yaml`.
 
 `fit_directions` returns:
 
 | key | content |
 |---|---|
-| `alpha`, `beta` | unit prognostic / treatment directions (standardised covariates) |
+| `alpha`, `beta` | unit prognostic / treatment directions (standardised covariates); p × k orthonormal matrices when `cfg['dims']` asks for k > 1 |
 | `alpha0`, `beta0` | warm-start directions (SAVE or LASSO) |
 | `H0` | H₀ matrices: `per_sample` (used), `difference_ctrl`, `difference_all` |
 | `w_A`, `d` | treatment scores (all units), per-sample differences (controls) |
 | `info` | selected epochs and validation losses |
 
-The package estimates directions only. Downstream ATT estimators that use them
-as deconfounding scores are in `experiments/clivio/` (R).
+- `cfg['init']['beta_method'] = 'lasso'` takes the treatment warm start from
+  L1-logistic regression while `init.method` sets the outcome one;
+  `cfg['init']['alpha_methods'] = ['save', 'lasso']` puts several outcome warm
+  starts in the joint bottleneck (set `joint.rank` to 1 + their number). See
+  `configs/experiments/wdbc_quadratic.yaml`.
+
+To estimate the ATT adjusting for the learned index `X_std @ alpha`, use
+`causal_embedding.models.att` (cross-fitted outcome regression, odds weighting
+and AIPW, with the effective sample size of the control weights):
+
+```python
+from causal_embedding.models.att import cross_fit, att_from_nuisances
+from causal_embedding.models.baselines import standardize
+cfg_att = dict(folds=5, spline_knots=6, spline_logit_C=1.0, clip=1e-3)
+z = standardize(X) @ fit['alpha']
+m0, e = cross_fit(z, A, Y, 'index', cfg_att, seed=0)
+print(att_from_nuisances(A, Y, m0, e))   # OR, IPW, AIPW, ess, max_w
+```
+
+The R estimators of Clivio et al. are in `experiments/clivio/`.
 
 ## Package map
 
@@ -88,8 +110,11 @@ src/causal_embedding/
 │   ├── propensity.py            # BCE propensity network, treatment scores w_A
 │   ├── ism.py                   # implicit score matching: exact-QR / Hutchinson trace, Stiefel step
 │   ├── score_ratio_reduction.py # ScoreRatioNet bottleneck network (Baptista et al.), ScoreRatioDR
-│   └── baselines.py             # SAVE, SIR, LASSO / L1-logistic directions
-├── simulations/dgp.py           # linear (Clivio et al.) and nonlinear DGPs, oracle scores
+│   ├── baselines.py             # SAVE, SIR, LASSO / L1-logistic directions
+│   └── att.py                   # ATT given a representation: OR, odds-IPW, AIPW, ESS
+├── simulations/
+│   ├── dgp.py                   # linear (Clivio et al.) and nonlinear DGPs, oracle scores
+│   └── semisynthetic.py         # WDBC covariates + simulated treatment / outcomes
 └── utils/                       # config merging and hashing, metrics, seeding and provenance
 ```
 
