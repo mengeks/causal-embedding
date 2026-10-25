@@ -1,0 +1,26 @@
+\begin{table}[h]
+\centering
+\caption{WDBC preprocessing (research note A11, 20 paired replications): median $\mathrm{Corr}^2$ of the score-ratio (SR) and SAVE prognostic scores and of the SR treatment score, and RMSE of the AIPW ATT adjusting for the SR score. $\lambda_k$: eigenvalues of the covariate correlation matrix kept by the whitening.}
+\label{tab:wdbc_sensitivity}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Arm & SR $\hat\alpha$ & SAVE $\hat\alpha$ & SR $\hat\beta$ & RMSE (SR)\\
+\midrule
+$\lambda_k\ge0.2$, exact (paper) & 0.97 & 0.97 & 0.93 & 0.11\\
+$\lambda_k\ge0.05$ & 0.93 & 0.06 & 0.71 & 0.37\\
+$\lambda_k\ge0.1$ & 0.97 & 0.96 & 0.93 & 0.15\\
+$\lambda_k\ge0.3$ & 0.82 & 0.92 & 0.94 & 0.20\\
+Ledoit--Wolf shrinkage, all 30 & 0.04 & 0.50 & 0.10 & 0.46\\
+shrinkage $0.3$, all 30 & 0.06 & 0.40 & 0.93 & 0.48\\
+exact whitening, all 30 & 0.06 & 0.02 & 0.00 & 0.55\\
+no whitening & 0.01 & 0.03 & 0.96 & 0.59\\
+propensity net unwhitened & 0.97 & 0.97 & 0.95 & 0.13\\
+mixture reference $\rho$ & 0.97 & 0.97 & 0.93 & 0.12\\
+z-scores, not normal scores & 0.15 & 0.10 & 0.37 & 0.52\\
+outcome noise $\sigma=1$ & 0.92 & 0.91 & 0.93 & 0.39\\
+true warm start (reference) & 0.97 & 0.97 & 0.94 & 0.17\\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\caption{Semi-synthetic WDBC experiment: real covariates, simulated treatment and outcomes, 50 replications. $\mathrm{Corr}^2$: median $\mathrm{Corr}^2(\hat\alpha^\top X,\alpha^\top X)$. Bias and RMSE of the cross-fitted AIPW estimate of the sample ATT (true value about 0.50). $\mathrm{ESS}/n_0$ and $\mathcal O$: median effective sample size of the control odds weights and overlap divergence, each adjustment set with its own propensity score.}
+\label{tab:wdbc}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+Adjustment set & $\mathrm{Corr}^2$ & Bias & RMSE & $\mathrm{ESS}/n_0$ & $\mathcal O$\\
+\midrule
+Unadjusted & -- & +0.59 & 0.60 & -- & --\\
+All 30 covariates, linear & -- & +0.56 & 0.57 & 0.43 & 3.10\\
+All 30 covariates, boosting & -- & +0.35 & 0.48 & 0.13 & 14.67\\
+LASSO score $\hat\alpha^\top X$ & 0.22 & +0.48 & 0.57 & 0.94 & 1.09\\
+SAVE score $\hat\alpha^\top X$ & 0.96 & +0.17 & 0.21 & 0.84 & 1.19\\
+Score-ratio score $\hat\alpha^\top X$ (ours) & 0.97 & +0.04 & 0.15 & 0.83 & 1.20\\
+True prognostic score $\alpha^\top X$ & 1 & +0.02 & 0.06 & 0.82 & 1.18\\
+\bottomrule
+\end{tabular}
+\end{table}

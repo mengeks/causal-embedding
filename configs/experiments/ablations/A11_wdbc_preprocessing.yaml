@@ -1,12 +1,33 @@
 name: A11_wdbc_preprocessing
+note: research-notes/A11_wdbc_preprocessing.md
 question: >-
-  Covariate preprocessing for the semi-synthetic WDBC experiment. The networks use a
-  N(0, I) reference density, so the pipeline is run on normal-scored and whitened
-  features (paper). Arms: z-scores then whitening (non-Gaussian marginals), and z-scores
-  only (correlated covariates, condition number ~1e5). The outcome and treatment indices
-  are defined on the same preprocessed features, so each arm is its own DGP.
-datasets: [wdbc_quadratic, wdbc_sigmoid]
+  Covariate preprocessing for the semi-synthetic WDBC experiment. The ISM networks use a
+  N(0, I) reference density, so the pipeline whitens the normal-scored covariates. The
+  paper setting whitens exactly within the principal components with eigenvalue >= 0.2
+  (min_eig, relative to the mean eigenvalue 1; 12 of 30 components) and drops the
+  near-singular rest; SIR/SAVE use the same whitening fitted on their own samples.
+  Arms vary the cut-off, replace truncation by covariance shrinkage (Ledoit-Wolf or
+  lam = 0.3, all 30 directions kept but compressed), whiten exactly without truncation
+  (amplifies near-singular directions; smallest eigenvalue 3e-4), or skip whitening.
+  treatment_unwhitened fits the BCE propensity on the standardised covariates;
+  gmm_reference replaces the N(0, I) reference by a Gaussian mixture fitted to the
+  whitened covariates. zscore defines covariates and indices on z-scores instead of
+  normal scores (its own DGP); noise_1 doubles the outcome noise; oracle_init starts the
+  networks at the truth (reference only). The DGP is the same in all other arms.
+datasets: [wdbc_quadratic]
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 arms:
-  quantile_whiten: {}
-  zscore_whiten: {dgp: {preprocess: zscore_whiten}}
-  zscore: {dgp: {preprocess: zscore}}
+  paper: {}
+  min_eig_0.05: {whiten: {min_eig: 0.05}, baselines: {whiten: {min_eig: 0.05}}}
+  min_eig_0.1: {whiten: {min_eig: 0.1}, baselines: {whiten: {min_eig: 0.1}}}
+  min_eig_0.3: {whiten: {min_eig: 0.3}, baselines: {whiten: {min_eig: 0.3}}}
+  ledoit_wolf: {whiten: {shrinkage: ledoit_wolf, min_eig: null},
+                baselines: {whiten: {shrinkage: ledoit_wolf, min_eig: null}}}
+  shrink_0.3: {whiten: {shrinkage: 0.3, min_eig: null}, baselines: {whiten: {shrinkage: 0.3, min_eig: null}}}
+  exact: {whiten: {min_eig: null}, baselines: {whiten: {min_eig: null}}}
+  none: {whiten: null, baselines: {whiten: null}}
+  treatment_unwhitened: {whiten: {treatment: false}}
+  gmm_reference: {joint: {reference: {density: gmm, max_components: 4, covariance_type: tied}}}
+  zscore: {dgp: {covariates: zscore}}
+  noise_1: {dgp: {noise: 1.0}}
+  oracle_init: {init: {method: oracle}}

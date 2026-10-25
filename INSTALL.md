@@ -82,8 +82,19 @@ and `Y`. Change settings by editing the `cfg` dict, for example:
 - `cfg['init']['beta_method'] = 'lasso'` takes the treatment warm start from
   L1-logistic regression while `init.method` sets the outcome one;
   `cfg['init']['alpha_methods'] = ['save', 'lasso']` puts several outcome warm
-  starts in the joint bottleneck (set `joint.rank` to 1 + their number). See
-  `configs/experiments/wdbc_quadratic.yaml`.
+  starts in the joint bottleneck (set `joint.rank` to 1 + their number).
+- Correlated, non-Gaussian covariates (e.g. clinical measurements): transform
+  each covariate to normal scores first, then set
+  `cfg['whiten'] = {'shrinkage': 0.0, 'min_eig': 0.2}` and the same
+  `cfg['baselines']['whiten']`. The networks and SAVE/SIR then run on whitened
+  principal components with eigenvalue ≥ 0.2 (near-singular directions
+  dropped), which the N(0, I) reference of the ISM objective needs; directions
+  are still returned in standardised-covariate coordinates. Judge recovery by
+  `utils.metrics.index_corr2` (Corr² of the indices), not by cosines. See
+  `configs/experiments/wdbc_quadratic.yaml` and research note A11.
+- `cfg['joint']['reference'] = {'density': 'gmm', 'max_components': 4,
+  'covariance_type': 'tied'}` replaces the N(0, I) reference by a Gaussian
+  mixture fitted to the (whitened) covariates.
 
 To estimate the ATT adjusting for the learned index `X_std @ alpha`, use
 `causal_embedding.models.att` (cross-fitted outcome regression, odds weighting
@@ -95,7 +106,7 @@ from causal_embedding.models.baselines import standardize
 cfg_att = dict(folds=5, spline_knots=6, spline_logit_C=1.0, clip=1e-3)
 z = standardize(X) @ fit['alpha']
 m0, e = cross_fit(z, A, Y, 'index', cfg_att, seed=0)
-print(att_from_nuisances(A, Y, m0, e))   # OR, IPW, AIPW, ess, max_w
+print(att_from_nuisances(A, Y, m0, e))   # OR, IPW, AIPW, ess (ESS/n0), odiv, max_w
 ```
 
 The R estimators of Clivio et al. are in `experiments/clivio/`.
@@ -110,11 +121,11 @@ src/causal_embedding/
 │   ├── propensity.py            # BCE propensity network, treatment scores w_A
 │   ├── ism.py                   # implicit score matching: exact-QR / Hutchinson trace, Stiefel step
 │   ├── score_ratio_reduction.py # ScoreRatioNet bottleneck network (Baptista et al.), ScoreRatioDR
-│   ├── baselines.py             # SAVE, SIR, LASSO / L1-logistic directions
-│   └── att.py                   # ATT given a representation: OR, odds-IPW, AIPW, ESS
+│   ├── baselines.py             # SAVE, SIR, LASSO / L1-logistic directions; whitening
+│   └── att.py                   # ATT given a representation: OR, odds-IPW, AIPW, ESS, overlap
 ├── simulations/
 │   ├── dgp.py                   # linear (Clivio et al.) and nonlinear DGPs, oracle scores
-│   └── semisynthetic.py         # WDBC covariates + simulated treatment / outcomes
+│   └── semisynthetic.py         # WDBC covariates (data/raw/wdbc) + simulated treatment / outcomes
 └── utils/                       # config merging and hashing, metrics, seeding and provenance
 ```
 

@@ -2,6 +2,10 @@
 
 J(w) = E[ 1/2 ||w||^2 + tr(grad_v w) - v^T w ]   (reference rho = N(0, I))
 
+or, with a precomputed reference score s_rho(v_i) = grad log rho(v_i) (``ref_np``),
+J(w) = E[ 1/2 ||w||^2 + tr(grad_v w) + s_rho(v)^T w ]; ``gmm_reference_score``
+gives s_rho for a Gaussian mixture fitted to the covariates (non-Gaussian data).
+
 for w(v, obs) = W_v psi(W_v^T v, W_obs^T obs) (``ScoreRatioNet``). Extracted
 from the joint-score code of ``score_ratio_linear_stable.py``:
 
@@ -51,14 +55,15 @@ def _probes(net, n, trace, n_hutch):
 
 
 def ism_step(net, optimizer, V_tf, obs_tf, *, trace='exact_qr', n_hutch=4,
-             lam1=0.0, lam2=1e-2, lam_l2=1e-3, clip_norm=1.0):
+             lam1=0.0, lam2=1e-2, lam_l2=1e-3, clip_norm=1.0, ref_tf=None):
     """One gradient step on ISM + lam1 ||W_v||_* + lam2 ||W_obs||_* + lam_l2 ||psi||^2."""
     probes, scale = _probes(net, V_tf.shape[0], trace, n_hutch)
     with tf.GradientTape() as outer:
         trace_est = _probe_trace(net, V_tf, obs_tf, probes) * scale
         w = net(V_tf, obs_tf)
         half = tf.reduce_mean(0.5 * tf.reduce_sum(w * w, axis=1))
-        ref = tf.reduce_mean(-tf.reduce_sum(V_tf * w, axis=1))
+        ref = (tf.reduce_mean(-tf.reduce_sum(V_tf * w, axis=1)) if ref_tf is None
+               else tf.reduce_mean(tf.reduce_sum(ref_tf * w, axis=1)))
         with tf.device('/CPU:0'):
             nuc_obs = tf.reduce_sum(tf.linalg.svd(net.W_obs, compute_uv=False))
         psi_vars = net.psi.trainable_variables
@@ -75,22 +80,24 @@ def ism_step(net, optimizer, V_tf, obs_tf, *, trace='exact_qr', n_hutch=4,
     return float(loss)
 
 
-def ism_loss(net, V_tf, obs_tf, *, trace='exact_qr', n_hutch=4):
+def ism_loss(net, V_tf, obs_tf, *, trace='exact_qr', n_hutch=4, ref_tf=None):
     """Bare ISM loss (no regularisation), e.g. on a validation set."""
     probes, scale = _probes(net, V_tf.shape[0], trace, n_hutch)
     trace_val = float(_probe_trace(net, V_tf, obs_tf, probes)) * scale
     w = net(V_tf, obs_tf).numpy()
     half = float(np.mean(0.5 * np.sum(w * w, axis=1)))
-    ref = float(np.mean(-np.sum(V_tf.numpy() * w, axis=1)))
+    ref = (float(np.mean(-np.sum(V_tf.numpy() * w, axis=1))) if ref_tf is None
+           else float(np.mean(np.sum(ref_tf.numpy() * w, axis=1))))
     return half + trace_val + ref
 
 
 def train_ism(net, V_np, obs_np, *, val_frac, max_epochs, lr, lam1, lam2, lam_l2,
               patience, clip_norm, stiefel=True, trace='exact_qr', n_hutch=4,
-              seed=0, split_offset=888, min_delta=1e-5, verbose_every=0):
+              seed=0, split_offset=888, min_delta=1e-5, verbose_every=0, ref_np=None):
     """Full-batch ISM training with validation early stopping.
 
-    The validation loss uses the same trace estimator as training.
+    The validation loss uses the same trace estimator as training. ``ref_np``
+    (n x p): reference score s_rho(V_i); None is the N(0, I) reference.
     Returns (selected_epoch, best_val_ism, epochs_run).
     """
     n = len(V_np)
@@ -101,6 +108,10 @@ def train_ism(net, V_np, obs_np, *, val_frac, max_epochs, lr, lam1, lam2, lam_l2
     O_tr = tf.constant(obs_np[tr_idx], dtype=tf.float32)
     V_val = tf.constant(V_np[val_idx], dtype=tf.float32)
     O_val = tf.constant(obs_np[val_idx], dtype=tf.float32)
+    R_tr = R_val = None
+    if ref_np is not None:
+        R_tr = tf.constant(ref_np[tr_idx], dtype=tf.float32)
+        R_val = tf.constant(ref_np[val_idx], dtype=tf.float32)
 
     _ = net(V_tr[:1], O_tr[:1])          # build psi before reading its variables
     opt = tf.keras.optimizers.Adam(lr)
@@ -111,10 +122,10 @@ def train_ism(net, V_np, obs_np, *, val_frac, max_epochs, lr, lam1, lam2, lam_l2
 
     for epoch in range(1, max_epochs + 1):
         ism_step(net, opt, V_tr, O_tr, lam1=lam1, lam2=lam2, lam_l2=lam_l2,
-                 clip_norm=clip_norm, **kw)
+                 clip_norm=clip_norm, ref_tf=R_tr, **kw)
         if stiefel:
             stiefel_project(net)
-        val = ism_loss(net, V_val, O_val, **kw)
+        val = ism_loss(net, V_val, O_val, ref_tf=R_val, **kw)
         if verbose_every and epoch % verbose_every == 0:
             print(f"    [ISM] ep {epoch:>4}/{max_epochs}  val_ISM={val:.5f}")
         if val < best_val - min_delta:
@@ -159,3 +170,29 @@ def trace_estimator_spread(net, V_np, obs_np, n_hutch_list=(4, 8), n_rep=100):
         out[f'trace_hutch{K}_mean'] = float(np.mean(est))
         out[f'trace_hutch{K}_sd'] = float(np.std(est, ddof=1))
     return out
+
+
+def gmm_reference_score(V, max_components=4, covariance_type='tied', reg_covar=1e-3,
+                        random_state=0):
+    """Score grad log rho(V_i) of a Gaussian mixture rho fitted to the covariates.
+
+    The number of components (1..max_components) is chosen by BIC. Only the
+    covariates are used, so rho is a reference density, not a nuisance fitted
+    to the treatment or the outcome. Returns (scores (n x p), n_components).
+    """
+    from sklearn.mixture import GaussianMixture
+    V = np.asarray(V, dtype=np.float64)
+    fits = [GaussianMixture(k, covariance_type=covariance_type, reg_covar=reg_covar,
+                            n_init=3, random_state=random_state).fit(V)
+            for k in range(1, max_components + 1)]
+    gm = min(fits, key=lambda g: g.bic(V))
+    K, p = gm.n_components, V.shape[1]
+    prec = {'full': lambda: gm.precisions_,
+            'tied': lambda: np.repeat(gm.precisions_[None], K, axis=0),
+            'diag': lambda: np.stack([np.diag(d) for d in gm.precisions_]),
+            'spherical': lambda: np.stack([np.eye(p) * d for d in gm.precisions_])}[covariance_type]()
+    resp = gm.predict_proba(V)                                   # (n, K)
+    diff = gm.means_[None, :, :] - V[:, None, :]                 # (n, K, p)
+    comp = np.einsum('kpq,nkq->nkp', prec, diff)                 # P_k (mu_k - v)
+    return np.einsum('nk,nkp->np', resp, comp), K
+

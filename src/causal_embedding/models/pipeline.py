@@ -8,6 +8,9 @@
 
 Target dimensions come from cfg['dims'] ({'alpha': k, 'beta': k}, default 1);
 directions are vectors for k = 1 and p x k orthonormal matrices otherwise.
+Optional cfg['whiten'] runs the networks on regularised-whitened covariates
+(correlated real covariates); directions are reported in standardised-
+covariate coordinates either way.
 
 Every run also records the H_0 alternatives of research note A09 and the
 trace-estimator spread of note A10, which need no extra training.
@@ -20,8 +23,9 @@ from pathlib import Path
 
 import numpy as np
 
-from causal_embedding.models.baselines import baseline_directions, standardize
-from causal_embedding.models.ism import (score_vectors, train_ism,
+from causal_embedding.models.baselines import (baseline_directions, standardize,
+                                               whitening_matrix)
+from causal_embedding.models.ism import (gmm_reference_score, score_vectors, train_ism,
                                          trace_estimator_spread)
 from causal_embedding.models.propensity import (PropensityNet, train_propensity,
                                                 treatment_scores)
@@ -29,7 +33,7 @@ from causal_embedding.models.score_ratio_reduction import ScoreRatioNet
 from causal_embedding.simulations.dgp import simulate
 from causal_embedding.utils.config import baseline_cache_key, target_dims
 from causal_embedding.utils.provenance import set_seed
-from causal_embedding.utils.metrics import (capture, score_mse, second_moment,
+from causal_embedding.utils.metrics import (capture, index_corr2, score_mse, second_moment,
                                             subspace_cos2, top_eigvecs)
 
 
@@ -166,16 +170,29 @@ def fit_directions(X, A, Y, cfg, seed=0, baselines=None, oracle=None):
     Python's, NumPy's global and TensorFlow's RNGs are seeded with ``seed``
     before training, so results do not depend on how the baselines were
     obtained (sklearn may draw from NumPy's global RNG).
+
+    With cfg['whiten'] = {'shrinkage': 'ledoit_wolf' | lam, 'min_eig': c} the
+    networks run on regularised-whitened covariates V (``whitening_matrix``;
+    correlated real covariates, where the N(0, I) reference of the ISM
+    objective would otherwise be far from the covariate distribution). Warm
+    starts are mapped into V and the estimates back to standardised-covariate
+    coordinates; 'W' and 'W_inv' are returned.
     """
     Xs = standardize(np.asarray(X))
-    V = Xs.astype(np.float32)
+    W = W_inv = None
+    info = {}
+    if cfg.get('whiten'):
+        wh = cfg['whiten']
+        W, W_inv, info['whiten_shrinkage'] = whitening_matrix(Xs, wh['shrinkage'],
+                                                              wh.get('min_eig'))
+        info['whiten_dim'] = W.shape[1]
+    V = (Xs if W is None else Xs @ W).astype(np.float32)
     A_obs = np.asarray(A)
     Af = A_obs.astype(np.float32)
     Y = np.asarray(Y)
     AY = np.column_stack([A_obs, Y]).astype(np.float32)
     ctrl = A_obs == 0
-    p = V.shape[1]
-    info = {}
+    p, pv = Xs.shape[1], V.shape[1]     # covariates, network inputs
 
     # 1. Warm start
     ka, kb = target_dims(cfg)
@@ -188,25 +205,41 @@ def fit_directions(X, A, Y, cfg, seed=0, baselines=None, oracle=None):
     if 'alpha_methods' in ini:     # several outcome warm starts, all in the joint bottleneck
         alpha0 = np.column_stack([initial_directions(m, p, baselines, seed, oracle, (ka, kb))[0]
                                   for m in ini['alpha_methods']])
+    alpha0_v, beta0_v = map_directions(alpha0, W_inv), map_directions(beta0, W_inv)
     set_seed(seed)
 
-    # 2. Treatment score -> beta_hat
-    wA_fn, tr_info = fit_treatment(cfg['treatment'], V, Af, beta0, seed)
+    # 2. Treatment score -> beta_hat. With whitening the treatment network uses the
+    #    whitened covariates too; whiten.treatment = false fits the BCE propensity (a
+    #    likelihood for p(a | v), no reference density) on the standardised covariates
+    #    and maps its score, a gradient, to the whitened coordinates: W_inv w_A(x).
+    VA, MA, to_v = V, W, (lambda G: G)
+    if W is not None and not (cfg['whiten'].get('treatment', True)
+                              or cfg['treatment']['objective'] == 'ism'):
+        VA, MA, to_v = Xs.astype(np.float32), None, (lambda G: G @ W_inv.T)
+    fn_A, tr_info = fit_treatment(cfg['treatment'], VA, Af,
+                                  beta0 if MA is None else beta0_v, seed)
     info.update(tr_info)
-    wA_all = wA_fn(V, Af)
-    beta_hat = _top(second_moment(wA_all), kb)
+    wA_fn = lambda rows, a: to_v(fn_A(VA[rows], a))
+    beta_hat = map_directions(_top(second_moment(fn_A(VA, Af)), kb), MA)
+    wA_all = wA_fn(slice(None), Af)
 
     # 3. Joint score
     js = cfg['joint']
-    net_AY = ScoreRatioNet(p, obs_dim=2, r_prime=js['rank'], s_prime=js['s_prime'],
+    net_AY = ScoreRatioNet(pv, obs_dim=2, r_prime=js['rank'], s_prime=js['s_prime'],
                            hidden_units=tuple(js['hidden']), name='AY')
-    net_AY.W_v.assign(_orth_init(_columns(beta0) + _columns(alpha0), js['rank'], p, seed),
+    net_AY.W_v.assign(_orth_init(_columns(beta0_v) + _columns(alpha0_v), js['rank'], pv, seed),
                       read_value=False)
+    ref_np = None      # N(0, I) reference unless joint.reference (a mixture fitted to V)
+    if js.get('reference'):
+        r = dict(js['reference'])
+        if r.pop('density') != 'gmm':
+            raise ValueError(f"unknown reference density {js['reference']!r}")
+        ref_np, info['reference_components'] = gmm_reference_score(V, **r)
     ep, val, ran = train_ism(
         net_AY, V, AY, val_frac=js['val_frac'], max_epochs=js['max_epochs'],
         lr=js['lr'], lam1=js['lam1'], lam2=js['lam2'], lam_l2=js['lam_l2'],
         patience=js['patience'], clip_norm=js['clip_norm'], stiefel=js['stiefel'],
-        trace=js['trace'], n_hutch=js['n_hutch'], seed=seed)
+        trace=js['trace'], n_hutch=js['n_hutch'], seed=seed, ref_np=ref_np)
     info.update(selected_epoch_AY=ep, val_loss_AY=val, epochs_run_AY=ran)
 
     # 4. H_0 on controls: per-sample subtraction (paper) and the A09 alternatives
@@ -214,7 +247,7 @@ def fit_directions(X, A, Y, cfg, seed=0, baselines=None, oracle=None):
     V0, Y0 = V[ctrl], Y[ctrl]
     AY0 = np.column_stack([np.zeros(n0), Y0]).astype(np.float32)
     wAY0 = score_vectors(net_AY, V0, AY0)
-    wA0 = wA_fn(V0, np.zeros(n0, dtype=np.float32))
+    wA0 = wA_fn(ctrl, np.zeros(n0, dtype=np.float32))
     d = wAY0 - wA0
     wAY_all = score_vectors(net_AY, V, AY)
     H0 = {
@@ -223,9 +256,22 @@ def fit_directions(X, A, Y, cfg, seed=0, baselines=None, oracle=None):
         'difference_all': second_moment(wAY_all) - second_moment(wA_all),
     }
     alpha_hat = _top(H0[cfg['h0']['construction']], ka)
-    return dict(alpha=alpha_hat, beta=beta_hat, alpha0=alpha0, beta0=beta0,
-                H0=H0, w_A=wA_all, d=d, w_AY_ctrl=wAY0, V=V, ctrl=ctrl,
-                net_AY=net_AY, AY=AY, info=info)
+    return dict(alpha=map_directions(alpha_hat, W), beta=beta_hat,
+                alpha0=alpha0, beta0=beta0, H0=H0, w_A=wA_all, d=d, w_AY_ctrl=wAY0,
+                V=V, X_std=Xs, W=W, W_inv=W_inv, ctrl=ctrl, net_AY=net_AY, AY=AY,
+                info=info)
+
+
+def map_directions(D, M):
+    """Directions D after the index-preserving coordinate change M, re-orthonormalised.
+
+    M = None leaves D unchanged. For whitened coordinates v = W x, a direction
+    b of x maps to W_inv b and a direction a of v maps back to W a.
+    """
+    if M is None:
+        return D
+    Q = np.linalg.qr(M @ np.asarray(D, dtype=np.float64).reshape(M.shape[1], -1))[0]
+    return Q.ravel() if np.ndim(D) == 1 else Q
 
 
 def _h0_readout(H, alpha):
@@ -263,16 +309,21 @@ def run_pipeline(cfg, seed, cache_dir=None):
                          oracle=(alpha, beta))
     V, ctrl, n0 = fit['V'], fit['ctrl'], int(fit['ctrl'].sum())
     Af = data['A'].astype(np.float32)
+    # Oracle scores are defined in covariate coordinates; with whitening they are
+    # evaluated there and mapped to the networks' coordinates (gradients: G W_inv').
+    Xo = V if fit['W'] is None else fit['X_std']
+    to_v = (lambda G: G) if fit['W'] is None else (lambda G: G @ fit['W_inv'].T)
     row['alpha_init_cos2'] = subspace_cos2(fit['alpha0'], alpha)
     row['beta_init_cos2'] = subspace_cos2(fit['beta0'], beta)
     row.update({k: v for k, v in fit['info'].items() if 'AY' not in k})
     row['beta_sr_cos2'] = subspace_cos2(fit['beta'], beta)
-    row['score_error_A'] = score_mse(fit['w_A'], data['oracle_w_A'](V, Af))
+    row['score_error_A'] = score_mse(fit['w_A'], to_v(data['oracle_w_A'](Xo, Af)))
     row['norm_wA'] = float(np.mean(np.linalg.norm(fit['w_A'], axis=1)))
     row.update({k: v for k, v in fit['info'].items() if 'AY' in k})
 
+    alpha_v = map_directions(alpha, fit['W_inv'])    # H_0 lives in the networks' coordinates
     for name, H in fit['H0'].items():
-        for k, v in _h0_readout(H, alpha).items():
+        for k, v in _h0_readout(H, alpha_v).items():
             row[f'h0_{name}_{k}'] = v
     row['alpha_sr_cos2'] = subspace_cos2(fit['alpha'], alpha)
     _captures(row, 'alpha_init', fit['alpha0'], alpha)
@@ -280,14 +331,22 @@ def run_pipeline(cfg, seed, cache_dir=None):
     _captures(row, 'alpha_sr', fit['alpha'], alpha)
     _captures(row, 'beta_sr', fit['beta'], beta)
     row['score_error_YA'] = score_mse(
-        fit['d'], data['oracle_w_YA'](V[ctrl], np.zeros(n0), data['Y'][ctrl]))
+        fit['d'], to_v(data['oracle_w_YA'](Xo[ctrl], np.zeros(n0), data['Y'][ctrl])))
     row['norm_wAY'] = float(np.mean(np.linalg.norm(fit['w_AY_ctrl'], axis=1)))
 
-    if 'att' in cfg:   # downstream ATT estimation (semi-synthetic DGPs with a known ATT)
+    if 'att' in cfg:   # semi-synthetic DGPs (correlated real covariates, known ATT)
         from causal_embedding.models.att import att_metrics
-        alphas = {'oracle': alpha, 'sr': fit['alpha'],
+        # Index agreement Corr^2(est'X, truth'X): the primary recovery metric when the
+        # covariates are correlated (cos^2 depends on the coordinates).
+        X = np.asarray(data['X'], dtype=np.float64)
+        ests = {**baselines, 'init': (fit['alpha0'], fit['beta0']),
+                'sr': (fit['alpha'], fit['beta'])}
+        for name, (a_hat, b_hat) in ests.items():
+            row[f'alpha_{name}_corr2'] = index_corr2(X, a_hat, alpha)
+            row[f'beta_{name}_corr2'] = index_corr2(X, b_hat, beta)
+        alphas = {'oracle': alpha, 'sr': fit['alpha'], 'balancing': beta,
                   **{m: baselines[m][0] for m in cfg['att']['index_baselines']}}
-        row.update(att_metrics(V, data['A'], data['Y'], data['att'], data['e'],
+        row.update(att_metrics(X, data['A'], data['Y'], data['att'], data['e'],
                                alphas, cfg['att'], seed))
 
     if cfg['diagnostics']['trace_spread']:

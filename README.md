@@ -14,29 +14,35 @@ bash experiments/run_main.sh --fast       # smoke test: 1 seed, 20 epochs
 bash experiments/run_main.sh              # paper results -> outputs/tables/
 ```
 
-`bash experiments/run_research_notes.sh` runs the controlled design comparisons
-(A01–A10). `bash experiments/run_exploration.sh` re-runs the historical
-development scripts.
+`bash experiments/run_wdbc.sh` runs the semi-synthetic WDBC experiment (real
+breast-cancer covariates, simulated treatment and outcomes) and its
+preprocessing note A11. `bash experiments/run_research_notes.sh` runs the
+controlled design comparisons (A01–A10). `bash experiments/run_exploration.sh`
+re-runs the historical development scripts.
 
 ## Data availability and provenance
 
 The score-ratio experiments use simulated data, except the semi-synthetic
 experiment, which uses real covariates with simulated treatment and outcomes.
-No download is needed.
+Its covariates are included in the repository (`data/raw/wdbc/`); nothing has to
+be downloaded.
 
 | Data | Generator | Configuration |
 |---|---|---|
 | Linear single-index DGP (Clivio et al. 2026, setting 4): p = 100, n = 500 | `causal_embedding.simulations.dgp.gen_linear` | `configs/experiments/linear_rank1.yaml` |
 | Quadratic single-index DGP: p = 30, n = 500 | `causal_embedding.simulations.dgp.gen_rank1` | `configs/experiments/nonlinear_rank1.yaml` |
 | Rank-2 multi-index DGP (sin + quadratic): p = 30, n = 500 | `causal_embedding.simulations.dgp.gen_rank2` | `configs/experiments/nonlinear_rank2.yaml` |
-| Semi-synthetic WDBC: real covariates (569 patients × 30 cytology features), simulated treatment and outcomes | `causal_embedding.simulations.semisynthetic.gen_wdbc` | `configs/experiments/wdbc_{quadratic,sigmoid}.yaml` |
+| Semi-synthetic WDBC: real covariates (569 patients × 30 cytology features), simulated treatment and outcomes | `causal_embedding.simulations.semisynthetic.gen_wdbc` | `configs/experiments/wdbc_quadratic.yaml`, `configs/experiments/ablations/A11_wdbc_preprocessing.yaml` |
 
 The WDBC covariates (Wisconsin Diagnostic Breast Cancer, [UCI ML repository id 17](https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic),
-CC BY 4.0) are public and are read from the copy bundled with scikit-learn
-(`sklearn.datasets.load_breast_cancer`). The diagnosis label is not used. Only
-the treatment and the outcomes are simulated, so this experiment tests the
-method on realistic, non-Gaussian covariates; it is not evidence about any real
-treatment effect.
+CC BY 4.0) are public. `data/raw/wdbc/wdbc.data` is the UCI file, downloaded on
+2026-10-25 and checked against `data/raw/wdbc/SHA256SUMS` on every load; it is
+identical to the copy bundled with scikit-learn (`sklearn.datasets.load_breast_cancer`,
+maximum absolute difference 0), which `dgp.source: sklearn` reads instead. See
+`data/README.md`. The diagnosis label is not used. Only the treatment and the
+outcomes are simulated, so this experiment tests the method on realistic,
+correlated, non-Gaussian covariates; it is not evidence about any real treatment
+effect.
 
 `experiments/clivio/` holds the R pipeline of Clivio et al. (2026) with its
 own data: IHDP (`data/ihdp.RData`, public, included), ACIC 2016 (R package
@@ -63,6 +69,8 @@ Precomputed outputs:
   |---|---|---|
   | Smoke test | `bash experiments/run_main.sh --fast` | 3.8 min, cold cache (mostly the linear L1-logistic warm start) |
   | Paper results (3 datasets × 20 seeds) | `bash experiments/run_main.sh` | 10.8 min, cold cache, 10 workers (baseline fits and imports 7.7 min, training 3.1 min) |
+  | WDBC smoke test | `bash experiments/run_wdbc.sh --fast` | 2.6 min, 14 workers (13 jobs, 20 epochs) |
+  | Semi-synthetic WDBC (290 jobs: main run 50 seeds, A11 13 arms × 20 seeds) | `bash experiments/run_wdbc.sh` | 20 min, cold cache, `JOBS=16` (baseline fits and imports 4.5 min) |
   | Rank-2 tuning record (390 jobs: stages and references) | `bash experiments/run_rank2_tuning.sh` | ≈ 20 min with 10 workers (estimated: 390 jobs × 25 s / 10, plus imports) |
   | Research notes (520 jobs, seeds 1–20) | `bash experiments/run_research_notes.sh` | ≈ 25 min with `JOBS=16` (measured: 466 jobs in 23 min with cached baselines) |
   | Historical scripts | `bash experiments/run_exploration.sh` | 7–40 min each; `rescue` (20 iterations) ≈ 2.5 h |
@@ -84,9 +92,16 @@ Precomputed outputs:
 4. **Rank-2 tuning.** Run `bash experiments/run_rank2_tuning.sh`. The stage files in
    `configs/experiments/tuning/` use tuning seeds 101–110; the search is summarised in
    `outputs/tables/tuning_rank2.md`.
-5. **Manuscript.** `neurips-wmhs2026-camera-ready-25Oct2026.tex` (git-ignored)
-   reads its numbers from `outputs/tables/paper_numbers.tex` and its per-seed
-   tables from `outputs/tables/tab_*_seeds.tex`.
+5. **Semi-synthetic WDBC.** Run `bash experiments/run_wdbc.sh`: the main
+   experiment (`configs/experiments/wdbc_quadratic.yaml`, seeds 1–50), the
+   preprocessing note A11 (seeds 1–20), then `scripts/make_wdbc_tables.py`, which
+   writes `outputs/tables/wdbc_numbers.tex`, `tab_wdbc_*.tex` and
+   `wdbc_report.md`. The whitening cut-off was chosen on development seeds
+   101–120, which no output file uses.
+6. **Manuscript.** `neurips-wmhs2026-camera-ready-25Oct2026.tex` (git-ignored)
+   reads its numbers from `outputs/tables/paper_numbers.tex` and
+   `outputs/tables/wdbc_numbers.tex`, and its tables from
+   `outputs/tables/tab_*.tex`.
 
 Other seed sets: `--seeds 21 22 ... --name-suffix _extra` writes to
 `outputs/results/<experiment>_extra/` without touching the paper outputs.
@@ -112,8 +127,9 @@ arm therefore compute it once, and an interrupted run resumes where it stopped.
 | App. C "Per-seed results", Tables `tab:linear_rank1_seeds`, `tab:nonlinear_rank1_seeds` | per-seed squared cosines | `outputs/tables/tab_linear_rank1_seeds.tex`, `tab_nonlinear_rank1_seeds.tex` | `scripts/make_paper_tables.py` |
 | §4 "Nonlinear multi-index model" (limitation) | rank-2 medians, captures, references | `paper_numbers.tex` (`\Mi*`) | ← `outputs/results/nonlinear_rank2{,_untuned,_oracle_init}/results.csv` |
 | Rank-2 tuning record (journal, not the manuscript) | search per stage, held-out evaluation | `outputs/tables/tuning_rank2.md` | ← `outputs/results/tune_rank2_*/results.csv` |
-| §4 "Semi-synthetic oncology covariates", Table `tab:wdbc` | direction recovery, AIPW ATT bias/RMSE, ESS | `outputs/tables/tab_wdbc_main.tex`, `wdbc_numbers.tex` (`\Wd*`) | `scripts/make_wdbc_tables.py` ← `outputs/results/wdbc_{quadratic,sigmoid}/results.csv` |
-| App. "Semi-synthetic WDBC experiment", Tables `tab:wdbc_estimators`, `tab:wdbc_sensitivity` | OR/IPW/AIPW per adjustment set; preprocessing and warm-start sensitivity | `outputs/tables/tab_wdbc_estimators.tex`, `tab_wdbc_sensitivity.tex`; all numbers in `wdbc_report.md` | ← also `outputs/results/A11_wdbc_preprocessing/`, `outputs/results/tune_wdbc_warmstart/` |
+| §4 "Semi-synthetic oncology covariates", Table `tab:wdbc` | Corr² recovery, AIPW ATT bias/RMSE, ESS, overlap divergence | `outputs/tables/tab_wdbc_main.tex`, `wdbc_numbers.tex` (`\Wd*`) | `scripts/make_wdbc_tables.py` ← `outputs/results/wdbc_quadratic/results.csv` |
+| App. "Semi-synthetic WDBC experiment", Tables `tab:wdbc_estimators`, `tab:wdbc_sensitivity` | OR/IPW/AIPW per adjustment set; preprocessing sensitivity (A11) | `outputs/tables/tab_wdbc_estimators.tex`, `tab_wdbc_sensitivity.tex`; all numbers in `wdbc_report.md` | ← also `outputs/results/A11_wdbc_preprocessing/results.csv` |
+| WDBC first design (superseded; not in the manuscript) | warm-start tuning under a linear-logit propensity | `outputs/results/legacy/tune_wdbc_warmstart_linear_logit/` | commit `9c573b6` |
 | Research notes A01–A10 (not in the manuscript) | controlled comparisons | `outputs/tables/ablations.md`, `ablations.csv` | `scripts/make_paper_tables.py` ← `outputs/results/A*/results.csv` |
 
 `scripts/run_simulation.py` produces every `results.csv`. Each one comes with a
