@@ -1,0 +1,12 @@
+name: tune_rank2_diag_oracle_init
+question: >-
+  Diagnostic (not tuning): the stage-2 configuration started from the true
+  subspaces, to separate warm-start error from learning error.
+datasets: [nonlinear_rank2]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]
+base_overrides:
+  baselines: {hybrid_weight: 0.1, n_slices_y: 3}
+  treatment: {hidden: [8]}
+  joint: {hidden: [64, 64], patience: 100}
+arms:
+  oracle_init: {init: {method: oracle}}

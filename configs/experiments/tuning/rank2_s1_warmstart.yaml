@@ -1,0 +1,25 @@
+name: tune_rank2_s1_warmstart
+question: >-
+  Stage 1 of 3: warm start. SIR-SAVE hybrid weight (0 = SAVE only, 1 = SIR only)
+  x number of outcome slices; later-stage knobs held at their starting values.
+datasets: [nonlinear_rank2]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # tuning seeds (evaluation uses 1-20)
+base_overrides:
+  joint: {hidden: [16, 16], patience: 40}
+  treatment: {hidden: [8]}
+arms:
+  w0.0_slices3: {baselines: {hybrid_weight: 0.0, n_slices_y: 3}}
+  w0.0_slices5: {baselines: {hybrid_weight: 0.0, n_slices_y: 5}}
+  w0.0_slices10: {baselines: {hybrid_weight: 0.0, n_slices_y: 10}}
+  w0.1_slices3: {baselines: {hybrid_weight: 0.1, n_slices_y: 3}}
+  w0.1_slices5: {baselines: {hybrid_weight: 0.1, n_slices_y: 5}}
+  w0.1_slices10: {baselines: {hybrid_weight: 0.1, n_slices_y: 10}}
+  w0.25_slices3: {baselines: {hybrid_weight: 0.25, n_slices_y: 3}}
+  w0.25_slices5: {baselines: {hybrid_weight: 0.25, n_slices_y: 5}}
+  w0.25_slices10: {baselines: {hybrid_weight: 0.25, n_slices_y: 10}}
+  w0.5_slices3: {baselines: {hybrid_weight: 0.5, n_slices_y: 3}}
+  w0.5_slices5: {baselines: {hybrid_weight: 0.5, n_slices_y: 5}}
+  w0.5_slices10: {baselines: {hybrid_weight: 0.5, n_slices_y: 10}}
+  w1.0_slices3: {baselines: {hybrid_weight: 1.0, n_slices_y: 3}}
+  w1.0_slices5: {baselines: {hybrid_weight: 1.0, n_slices_y: 5}}
+  w1.0_slices10: {baselines: {hybrid_weight: 1.0, n_slices_y: 10}}

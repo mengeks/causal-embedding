@@ -1,0 +1,284 @@
+{
+ "name": "wdbc_quadratic",
+ "spec": {
+  "name": "wdbc_quadratic",
+  "dgp": {
+   "family": "wdbc",
+   "source": "uci",
+   "covariates": "quantile",
+   "alpha_features": {
+    "mean radius": 1.0,
+    "mean texture": 0.7,
+    "mean concavity": -0.8,
+    "mean symmetry": 0.6,
+    "worst smoothness": -0.5
+   },
+   "u_features": {
+    "worst area": 1.0,
+    "worst concave points": 1.0
+   },
+   "ab_dp": 0.6,
+   "s_T": 1.5,
+   "treated_share": 0.5,
+   "noise": 0.5,
+   "tau0": 0.5,
+   "tau1": 0.3
+  },
+  "seeds": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50
+  ],
+  "overrides": {
+   "whiten": {
+    "shrinkage": 0.0,
+    "min_eig": 0.2
+   },
+   "baselines": {
+    "whiten": {
+     "shrinkage": 0.0,
+     "min_eig": 0.2
+    },
+    "lasso": {
+     "lasso_max_iter": 2000,
+     "logistic_max_iter": 2000,
+     "random_state": null,
+     "zero_fallback": true
+    }
+   },
+   "diagnostics": {
+    "trace_spread": false
+   },
+   "att": {
+    "index_baselines": [
+     "save",
+     "lasso"
+    ],
+    "full_learners": [
+     "linear",
+     "gbm"
+    ],
+    "folds": 5,
+    "spline_knots": 6,
+    "spline_logit_C": 1.0,
+    "clip": 0.001
+   }
+  }
+ },
+ "written": "2026-10-25T15:43:23+00:00",
+ "n_rows": 50,
+ "git_revisions": [
+  "9c573b605ff35bfe5dc08718a0adc02567a2c7bb+dirty"
+ ],
+ "environment": {
+  "python": "3.9.13",
+  "platform": "Linux-4.18.0-553.53.1.el8_10.x86_64-x86_64-with-glibc2.28",
+  "hostname": "noah",
+  "tensorflow": "2.10.0",
+  "numpy": "1.24.2",
+  "scipy": "1.11.3",
+  "scikit-learn": "1.6.1",
+  "pandas": "2.0.1",
+  "devices": [
+   "CPU"
+  ]
+ },
+ "total_job_runtime_sec": 2759.7,
+ "summary": {
+  "wdbc_quadratic/main": {
+   "beta_sr_cos2": {
+    "median": 0.20314677106853596,
+    "min": 0.00038889951236020467,
+    "max": 0.2673861814817563
+   },
+   "alpha_sr_cos2": {
+    "median": 0.4652044688607554,
+    "min": 0.4273768159454894,
+    "max": 0.472034298698052
+   },
+   "beta_init_cos2": {
+    "median": 0.1906333365979633,
+    "min": 0.0872473915699431,
+    "max": 0.2326592484583093
+   },
+   "alpha_init_cos2": {
+    "median": 0.46216469554984435,
+    "min": 0.0003889038791328599,
+    "max": 0.4973188217709025
+   }
+  }
+ },
+ "configs": {
+  "wdbc_quadratic/main": {
+   "config_hash": "9a4122a7a609",
+   "config": {
+    "init": {
+     "method": "save"
+    },
+    "treatment": {
+     "objective": "bce",
+     "rank": 1,
+     "normalize": true,
+     "hidden": [
+      8
+     ],
+     "bce": {
+      "lr": 0.001,
+      "l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "batch_size": 64,
+      "clip_norm": 1.0
+     },
+     "ism": {
+      "hidden": [
+       16,
+       16
+      ],
+      "lr": 0.003,
+      "lam2": 0.0,
+      "lam_l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "clip_norm": 1.0,
+      "trace": "exact_qr",
+      "n_hutch": 4
+     }
+    },
+    "joint": {
+     "rank": 2,
+     "stiefel": true,
+     "trace": "exact_qr",
+     "n_hutch": 4,
+     "s_prime": 2,
+     "hidden": [
+      16,
+      16
+     ],
+     "lam1": 0.0,
+     "lam2": 0.01,
+     "lam_l2": 0.001,
+     "lr": 0.003,
+     "max_epochs": 600,
+     "patience": 40,
+     "val_frac": 0.2,
+     "clip_norm": 1.0
+    },
+    "h0": {
+     "construction": "per_sample"
+    },
+    "baselines": {
+     "n_slices_a": 2,
+     "n_slices_y": 3,
+     "lasso": {
+      "lasso_max_iter": 2000,
+      "logistic_max_iter": 2000,
+      "random_state": null,
+      "zero_fallback": true
+     },
+     "whiten": {
+      "shrinkage": 0.0,
+      "min_eig": 0.2
+     }
+    },
+    "diagnostics": {
+     "trace_spread": false,
+     "n_hutch": [
+      4,
+      8
+     ],
+     "n_rep": 100
+    },
+    "whiten": {
+     "shrinkage": 0.0,
+     "min_eig": 0.2
+    },
+    "att": {
+     "index_baselines": [
+      "save",
+      "lasso"
+     ],
+     "full_learners": [
+      "linear",
+      "gbm"
+     ],
+     "folds": 5,
+     "spline_knots": 6,
+     "spline_logit_C": 1.0,
+     "clip": 0.001
+    },
+    "dgp": {
+     "family": "wdbc",
+     "source": "uci",
+     "covariates": "quantile",
+     "alpha_features": {
+      "mean radius": 1.0,
+      "mean texture": 0.7,
+      "mean concavity": -0.8,
+      "mean symmetry": 0.6,
+      "worst smoothness": -0.5
+     },
+     "u_features": {
+      "worst area": 1.0,
+      "worst concave points": 1.0
+     },
+     "ab_dp": 0.6,
+     "s_T": 1.5,
+     "treated_share": 0.5,
+     "noise": 0.5,
+     "tau0": 0.5,
+     "tau1": 0.3
+    }
+   }
+  }
+ }
+}

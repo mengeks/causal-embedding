@@ -1,0 +1,14 @@
+name: tune_rank2_s1b_sirplussave
+question: >-
+  Stage 1 (continued): SIR+SAVE warm start (first direction from SIR, second from
+  SAVE on its complement) x number of outcome slices, under the stage-1 conditions.
+datasets: [nonlinear_rank2]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # tuning seeds (evaluation uses 1-20)
+base_overrides:
+  joint: {hidden: [16, 16], patience: 40}
+  treatment: {hidden: [8]}
+  baselines: {hybrid_weight: 0.5}
+arms:
+  sps_slices3: {init: {method: sir_plus_save}, baselines: {n_slices_y: 3}}
+  sps_slices5: {init: {method: sir_plus_save}, baselines: {n_slices_y: 5}}
+  sps_slices10: {init: {method: sir_plus_save}, baselines: {n_slices_y: 10}}

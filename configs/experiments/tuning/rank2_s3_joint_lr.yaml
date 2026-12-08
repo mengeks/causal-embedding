@@ -1,0 +1,17 @@
+name: tune_rank2_s3_joint_lr
+question: >-
+  Stage 3: joint-score learning rate (fifth and last tuned hyperparameter) x
+  joint-network depth (two vs three layers of 64), with all earlier choices fixed.
+datasets: [nonlinear_rank2]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # tuning seeds (evaluation uses 1-20)
+base_overrides:
+  baselines: {hybrid_weight: 0.1, n_slices_y: 3}
+  treatment: {hidden: [8]}
+  joint: {patience: 100}
+arms:
+  2x64_lr1.0e-3: {joint: {hidden: [64, 64], lr: 1.0e-3}}
+  2x64_lr3.0e-3: {joint: {hidden: [64, 64], lr: 3.0e-3}}
+  2x64_lr1.0e-2: {joint: {hidden: [64, 64], lr: 1.0e-2}}
+  3x64_lr1.0e-3: {joint: {hidden: [64, 64, 64], lr: 1.0e-3}}
+  3x64_lr3.0e-3: {joint: {hidden: [64, 64, 64], lr: 3.0e-3}}
+  3x64_lr1.0e-2: {joint: {hidden: [64, 64, 64], lr: 1.0e-2}}

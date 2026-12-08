@@ -1,0 +1,12 @@
+name: tune_rank2_s2b_joint_wider
+question: >-
+  Stage 2 (continued): the best width (64) was on the edge of the grid, so the
+  grid is extended to 128 units, same conditions as stage 2.
+datasets: [nonlinear_rank2]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]   # tuning seeds (evaluation uses 1-20)
+base_overrides:
+  baselines: {hybrid_weight: 0.1, n_slices_y: 3}
+  treatment: {hidden: [8]}
+arms:
+  h64_pat100: {joint: {hidden: [64, 64], patience: 100}}
+  h128_pat100: {joint: {hidden: [128, 128], patience: 100}}

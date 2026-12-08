@@ -1,0 +1,310 @@
+{
+ "name": "tune_rank2_s2b_joint_wider",
+ "spec": {
+  "name": "tune_rank2_s2b_joint_wider",
+  "question": "Stage 2 (continued): the best width (64) was on the edge of the grid, so the grid is extended to 128 units, same conditions as stage 2.",
+  "datasets": [
+   "nonlinear_rank2"
+  ],
+  "seeds": [
+   101,
+   102,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   109,
+   110
+  ],
+  "base_overrides": {
+   "baselines": {
+    "hybrid_weight": 0.1,
+    "n_slices_y": 3
+   },
+   "treatment": {
+    "hidden": [
+     8
+    ]
+   }
+  },
+  "arms": {
+   "h64_pat100": {
+    "joint": {
+     "hidden": [
+      64,
+      64
+     ],
+     "patience": 100
+    }
+   },
+   "h128_pat100": {
+    "joint": {
+     "hidden": [
+      128,
+      128
+     ],
+     "patience": 100
+    }
+   }
+  }
+ },
+ "written": "2026-10-25T03:52:18+00:00",
+ "n_rows": 20,
+ "git_revisions": [
+  "ca5673efbe2603b2a93f0ce5fda819a097140f40+dirty"
+ ],
+ "environment": {
+  "python": "3.9.13",
+  "platform": "Linux-4.18.0-553.53.1.el8_10.x86_64-x86_64-with-glibc2.28",
+  "hostname": "noah",
+  "tensorflow": "2.10.0",
+  "numpy": "1.24.2",
+  "scipy": "1.11.3",
+  "scikit-learn": "1.6.1",
+  "pandas": "2.0.1",
+  "devices": [
+   "CPU"
+  ]
+ },
+ "total_job_runtime_sec": 536.2,
+ "summary": {
+  "nonlinear_rank2/h64_pat100": {
+   "beta_sr_cos2": {
+    "median": 0.7546670346206581,
+    "min": 0.6583770555247492,
+    "max": 0.8319189876508748
+   },
+   "alpha_sr_cos2": {
+    "median": 0.7035840637681781,
+    "min": 0.538237518791973,
+    "max": 0.8100369119848818
+   },
+   "beta_init_cos2": {
+    "median": 0.7248027409000557,
+    "min": 0.5895112279059563,
+    "max": 0.839365132212177
+   },
+   "alpha_init_cos2": {
+    "median": 0.4249317991446876,
+    "min": 0.37662548620324837,
+    "max": 0.5144362115201129
+   }
+  },
+  "nonlinear_rank2/h128_pat100": {
+   "beta_sr_cos2": {
+    "median": 0.7546670346206581,
+    "min": 0.6583770555247492,
+    "max": 0.8319189876508748
+   },
+   "alpha_sr_cos2": {
+    "median": 0.6462840703795958,
+    "min": 0.46214604946432647,
+    "max": 0.88309831869936
+   },
+   "beta_init_cos2": {
+    "median": 0.7248027409000557,
+    "min": 0.5895112279059563,
+    "max": 0.839365132212177
+   },
+   "alpha_init_cos2": {
+    "median": 0.4249317991446876,
+    "min": 0.37662548620324837,
+    "max": 0.5144362115201129
+   }
+  }
+ },
+ "configs": {
+  "nonlinear_rank2/h64_pat100": {
+   "config_hash": "8e7413b045f4",
+   "config": {
+    "init": {
+     "method": "sir_save"
+    },
+    "treatment": {
+     "objective": "bce",
+     "rank": 2,
+     "normalize": true,
+     "hidden": [
+      8
+     ],
+     "bce": {
+      "lr": 0.001,
+      "l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "batch_size": 64,
+      "clip_norm": 1.0
+     },
+     "ism": {
+      "hidden": [
+       16,
+       16
+      ],
+      "lr": 0.003,
+      "lam2": 0.0,
+      "lam_l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "clip_norm": 1.0,
+      "trace": "exact_qr",
+      "n_hutch": 4
+     }
+    },
+    "joint": {
+     "rank": 4,
+     "stiefel": true,
+     "trace": "exact_qr",
+     "n_hutch": 4,
+     "s_prime": 2,
+     "hidden": [
+      64,
+      64
+     ],
+     "lam1": 0.0,
+     "lam2": 0.01,
+     "lam_l2": 0.001,
+     "lr": 0.003,
+     "max_epochs": 600,
+     "patience": 100,
+     "val_frac": 0.2,
+     "clip_norm": 1.0
+    },
+    "h0": {
+     "construction": "per_sample"
+    },
+    "baselines": {
+     "n_slices_a": 2,
+     "n_slices_y": 3,
+     "lasso": {
+      "lasso_max_iter": 2000,
+      "logistic_max_iter": 2000,
+      "random_state": null,
+      "zero_fallback": true
+     },
+     "hybrid_weight": 0.1
+    },
+    "diagnostics": {
+     "trace_spread": false,
+     "n_hutch": [
+      4,
+      8
+     ],
+     "n_rep": 100
+    },
+    "dims": {
+     "alpha": 2,
+     "beta": 2
+    },
+    "dgp": {
+     "family": "rank2",
+     "p": 30,
+     "n": 500,
+     "q_alpha": 5,
+     "s_T": 1.5,
+     "noise": 0.5,
+     "ab_dp": 0.75,
+     "direction_seed": 0
+    }
+   }
+  },
+  "nonlinear_rank2/h128_pat100": {
+   "config_hash": "6a59026684af",
+   "config": {
+    "init": {
+     "method": "sir_save"
+    },
+    "treatment": {
+     "objective": "bce",
+     "rank": 2,
+     "normalize": true,
+     "hidden": [
+      8
+     ],
+     "bce": {
+      "lr": 0.001,
+      "l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "batch_size": 64,
+      "clip_norm": 1.0
+     },
+     "ism": {
+      "hidden": [
+       16,
+       16
+      ],
+      "lr": 0.003,
+      "lam2": 0.0,
+      "lam_l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "clip_norm": 1.0,
+      "trace": "exact_qr",
+      "n_hutch": 4
+     }
+    },
+    "joint": {
+     "rank": 4,
+     "stiefel": true,
+     "trace": "exact_qr",
+     "n_hutch": 4,
+     "s_prime": 2,
+     "hidden": [
+      128,
+      128
+     ],
+     "lam1": 0.0,
+     "lam2": 0.01,
+     "lam_l2": 0.001,
+     "lr": 0.003,
+     "max_epochs": 600,
+     "patience": 100,
+     "val_frac": 0.2,
+     "clip_norm": 1.0
+    },
+    "h0": {
+     "construction": "per_sample"
+    },
+    "baselines": {
+     "n_slices_a": 2,
+     "n_slices_y": 3,
+     "lasso": {
+      "lasso_max_iter": 2000,
+      "logistic_max_iter": 2000,
+      "random_state": null,
+      "zero_fallback": true
+     },
+     "hybrid_weight": 0.1
+    },
+    "diagnostics": {
+     "trace_spread": false,
+     "n_hutch": [
+      4,
+      8
+     ],
+     "n_rep": 100
+    },
+    "dims": {
+     "alpha": 2,
+     "beta": 2
+    },
+    "dgp": {
+     "family": "rank2",
+     "p": 30,
+     "n": 500,
+     "q_alpha": 5,
+     "s_T": 1.5,
+     "noise": 0.5,
+     "ab_dp": 0.75,
+     "direction_seed": 0
+    }
+   }
+  }
+ }
+}

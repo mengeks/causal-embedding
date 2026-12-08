@@ -1,0 +1,28 @@
+# Experiment 3: rank-2 multi-index DGP (odd sin + even quadratic components).
+#   Y(0) = sin(a1'V) + (a2'V)^2 / 2 + eps,  eps ~ N(0, noise^2)
+#   logit e(V) = s_T[sin(b1'V) + (b2'V)^2 - 1]
+# Targets: span(a1, a2) and span(b1, b2); metric = fraction of the 2-d subspace captured.
+name: nonlinear_rank2
+dgp:
+  family: rank2
+  p: 30
+  n: 500
+  q_alpha: 5           # a1 on coordinates 1-5, a2 on 6-10; b_j shares the support of a_j
+  s_T: 1.5
+  noise: 0.5
+  ab_dp: 0.75          # a_j'b_j
+  direction_seed: 0
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+# Tuned on seeds 101-110 (configs/experiments/tuning/, outputs/tables/tuning_rank2.md):
+# hybrid weight 0.5 -> 0.1, joint width 16 -> 64, patience 40 -> 100; outcome slices (3)
+# and joint learning rate (3e-3) kept after search.
+overrides:
+  dims: {alpha: 2, beta: 2}
+  init: {method: sir_save}          # SIR-SAVE hybrid warm start (odd + even components)
+  treatment: {rank: 2, hidden: [8]}
+  joint: {rank: 4, hidden: [64, 64], patience: 100, lr: 3.0e-3}   # rank 4 covers span(a1, a2, b1, b2)
+  baselines:
+    hybrid_weight: 0.1
+    n_slices_y: 3
+    lasso: {lasso_max_iter: 2000, logistic_max_iter: 2000, random_state: null, zero_fallback: true}
+  diagnostics: {trace_spread: false}

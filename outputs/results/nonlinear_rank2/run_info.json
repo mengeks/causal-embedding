@@ -1,0 +1,215 @@
+{
+ "name": "nonlinear_rank2",
+ "spec": {
+  "name": "nonlinear_rank2",
+  "dgp": {
+   "family": "rank2",
+   "p": 30,
+   "n": 500,
+   "q_alpha": 5,
+   "s_T": 1.5,
+   "noise": 0.5,
+   "ab_dp": 0.75,
+   "direction_seed": 0
+  },
+  "seeds": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "overrides": {
+   "dims": {
+    "alpha": 2,
+    "beta": 2
+   },
+   "init": {
+    "method": "sir_save"
+   },
+   "treatment": {
+    "rank": 2,
+    "hidden": [
+     8
+    ]
+   },
+   "joint": {
+    "rank": 4,
+    "hidden": [
+     64,
+     64
+    ],
+    "patience": 100,
+    "lr": 0.003
+   },
+   "baselines": {
+    "hybrid_weight": 0.1,
+    "n_slices_y": 3,
+    "lasso": {
+     "lasso_max_iter": 2000,
+     "logistic_max_iter": 2000,
+     "random_state": null,
+     "zero_fallback": true
+    }
+   },
+   "diagnostics": {
+    "trace_spread": false
+   }
+  }
+ },
+ "written": "2026-10-25T04:07:17+00:00",
+ "n_rows": 20,
+ "git_revisions": [
+  "ca5673efbe2603b2a93f0ce5fda819a097140f40+dirty"
+ ],
+ "environment": {
+  "python": "3.9.13",
+  "platform": "Linux-4.18.0-553.53.1.el8_10.x86_64-x86_64-with-glibc2.28",
+  "hostname": "noah",
+  "tensorflow": "2.10.0",
+  "numpy": "1.24.2",
+  "scipy": "1.11.3",
+  "scikit-learn": "1.6.1",
+  "pandas": "2.0.1",
+  "devices": [
+   "CPU"
+  ]
+ },
+ "total_job_runtime_sec": 568.6,
+ "summary": {
+  "nonlinear_rank2/main": {
+   "beta_sr_cos2": {
+    "median": 0.6843143926633122,
+    "min": 0.36078473746126044,
+    "max": 0.8252142077051634
+   },
+   "alpha_sr_cos2": {
+    "median": 0.548507921267126,
+    "min": 0.39611759422288334,
+    "max": 0.8009670414431567
+   },
+   "beta_init_cos2": {
+    "median": 0.664692129860682,
+    "min": 0.3612844694354038,
+    "max": 0.8334669407263324
+   },
+   "alpha_init_cos2": {
+    "median": 0.4140714785449575,
+    "min": 0.3551143361684094,
+    "max": 0.5591198977484331
+   }
+  }
+ },
+ "configs": {
+  "nonlinear_rank2/main": {
+   "config_hash": "8e7413b045f4",
+   "config": {
+    "init": {
+     "method": "sir_save"
+    },
+    "treatment": {
+     "objective": "bce",
+     "rank": 2,
+     "normalize": true,
+     "hidden": [
+      8
+     ],
+     "bce": {
+      "lr": 0.001,
+      "l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "batch_size": 64,
+      "clip_norm": 1.0
+     },
+     "ism": {
+      "hidden": [
+       16,
+       16
+      ],
+      "lr": 0.003,
+      "lam2": 0.0,
+      "lam_l2": 0.001,
+      "max_epochs": 600,
+      "patience": 40,
+      "val_frac": 0.2,
+      "clip_norm": 1.0,
+      "trace": "exact_qr",
+      "n_hutch": 4
+     }
+    },
+    "joint": {
+     "rank": 4,
+     "stiefel": true,
+     "trace": "exact_qr",
+     "n_hutch": 4,
+     "s_prime": 2,
+     "hidden": [
+      64,
+      64
+     ],
+     "lam1": 0.0,
+     "lam2": 0.01,
+     "lam_l2": 0.001,
+     "lr": 0.003,
+     "max_epochs": 600,
+     "patience": 100,
+     "val_frac": 0.2,
+     "clip_norm": 1.0
+    },
+    "h0": {
+     "construction": "per_sample"
+    },
+    "baselines": {
+     "n_slices_a": 2,
+     "n_slices_y": 3,
+     "lasso": {
+      "lasso_max_iter": 2000,
+      "logistic_max_iter": 2000,
+      "random_state": null,
+      "zero_fallback": true
+     },
+     "hybrid_weight": 0.1
+    },
+    "diagnostics": {
+     "trace_spread": false,
+     "n_hutch": [
+      4,
+      8
+     ],
+     "n_rep": 100
+    },
+    "dims": {
+     "alpha": 2,
+     "beta": 2
+    },
+    "dgp": {
+     "family": "rank2",
+     "p": 30,
+     "n": 500,
+     "q_alpha": 5,
+     "s_T": 1.5,
+     "noise": 0.5,
+     "ab_dp": 0.75,
+     "direction_seed": 0
+    }
+   }
+  }
+ }
+}
